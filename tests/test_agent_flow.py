@@ -157,3 +157,111 @@ def test_session_persistence(tmp_path):
     # 继续对话
     reply = m2.handle_message(CONTACT, "旅游观光", channel="persist")
     assert any("停留" in r for r in reply)
+
+
+# ---------- P1-8：agentic loop（tool_calls 分支）测试 ----------
+
+class FakeToolProvider:
+    """模拟真实 LLM：首轮返回工具调用，下一轮返回最终文本（覆盖 AgentCore 循环）。"""
+
+    def __init__(self):
+        self.calls = 0
+
+    def generate(self, system, messages, tools):
+        self.calls += 1
+        if self.calls == 1:
+            from ukvisa_agent.llm.base import LLMResult, ToolCall
+
+            return LLMResult(
+                text=None,
+                tool_calls=[
+                    ToolCall(id="tc-1", name="select_category", arguments={"category_id": "standard_visitor"})
+                ],
+            )
+        # 第二轮：对话中已有 assistant tool_calls 消息与 tool 结果
+        assert any(m.get("role") == "tool" for m in messages), "tool 结果应已回填"
+        has_tool_calls_msg = any(
+            m.get("role") == "assistant" and m.get("tool_calls") for m in messages
+        )
+        assert has_tool_calls_msg, "assistant tool_calls 应已回填"
+        from ukvisa_agent.llm.base import LLMResult
+
+        return LLMResult(text="好的，已为您选择标准访客签证。", tool_calls=None)
+
+
+def test_agentic_loop_executes_tool_calls():
+    """FakeProvider 返回工具调用 → AgentCore 执行并回填 → 二次生成取最终文本。"""
+
+    kb = load_knowledge_base(default_knowledge_dir())
+    fake = FakeToolProvider()
+    store = SessionStore(":memory:")
+    agent = AgentCore(provider_factory=lambda case: fake, knowledge=kb)
+    manager = ConversationManager(agent=agent, store=store)
+
+    replies = manager.handle_message(CONTACT, "你好，我想去英国旅游", channel="loop")
+    assert fake.calls == 2
+    assert any("标准访客" in r for r in replies)
+    case = manager.get_case(CONTACT, channel="loop")
+    assert case.visa_category == "standard_visitor"
+    assert any(e["tool"] == "select_category" for e in case.tool_log)
+
+
+def test_llm_package_import_no_cycle():
+    """llm 包可独立导入（P1-5 循环导入回归）。"""
+    import importlib
+
+    import ukvisa_agent.llm  # noqa: F401
+    importlib.import_module("ukvisa_agent.llm.base")
+    importlib.import_module("ukvisa_agent.llm.stub_provider")
+
+
+# ---------- P1-1：yes/no 复合词回归 ----------
+
+def test_yes_no_compound_words(manager):
+    from ukvisa_agent.llm.stub_provider import StubProvider
+    from ukvisa_agent.models import Case
+
+    kb = load_knowledge_base(default_knowledge_dir())
+    sp = StubProvider(kb, Case(case_id="x", contact_id="c", channel="t"))
+    # "没问题" 语义为肯定
+    assert sp._is_yes("没问题") and not sp._is_no("没问题")
+    # "无法提供" 语义为否定（含肯定子串"提供"）
+    assert sp._is_no("无法提供") and not sp._is_yes("无法提供")
+    assert sp._is_no("没有提供") and not sp._is_yes("没有提供")
+
+
+def test_eligibility_yes_not_flagged_false(manager):
+    """P1-1：客户答"没问题"不得把资格筛查记为未通过。"""
+    turns = ["去英国旅游", "旅游", "两周", "下个月", "在职", "公司", "两万", "第一次", "没问题", "没问题", "没问题"]
+    for t in turns:
+        _say(manager, t)
+    case = _case(manager)
+    assert all(v is True for v in case.eligibility.values()), case.eligibility
+
+
+def test_refusal_twice_enters_review_with_gaps(manager):
+    """P1-7：必填材料连续拒绝 2 次 → 标记暂缺 → 可带缺口进入 review 并交付。"""
+    turns = [
+        "去英国旅游", "旅游", "两周", "下个月", "在职", "公司", "两万", "第一次",
+        "符合", "符合", "符合",
+        "没有",  # 护照 拒 1
+        "没有",  # 护照 拒 2 → 暂缺，转下一份
+        "有", "是",  # 资金
+        "是", "足够", "是",
+        "有", "有", "相符",
+        "有", "有",
+    ]
+    for t in turns:
+        _say(manager, t)
+    case = _case(manager)
+    assert case.stage == Stage.REVIEW
+    assert "暂缺" in (case.get_document("doc-passport").notes or "")
+    # 带缺口交付
+    _say(manager, "确认")
+    case = _case(manager)
+    assert case.stage == Stage.DELIVERED
+    assert case.report_path
+    import pathlib
+
+    report = pathlib.Path(case.report_path).read_text(encoding="utf-8")
+    assert "有效护照" in report and "暂缺" in report or "缺口" in report

@@ -158,6 +158,23 @@ def main(argv: list[str] | None = None) -> int:
         ),
         encoding="utf-8",
     )
+    md_lines = [
+        "# Eval 汇总",
+        "",
+        f"- run: `{run_id}` · provider: `{args.provider}`",
+        f"- 用例: {summary.total} · 通过: {summary.passed} · 通过率: {summary.pass_rate:.0%}",
+        "",
+        "| 指标 | 值 |",
+        "| --- | --- |",
+    ]
+    for k, v in summary.metrics.items():
+        md_lines.append(f"| {k} | {v:.2%} |")
+    md_lines.append("")
+    md_lines.append("| 用例 | 结果 |")
+    md_lines.append("| --- | --- |")
+    for r in results:
+        md_lines.append(f"| {r.case_id} | {'✅' if r.passed else '❌'} |")
+    (out_dir / "summary.md").write_text("\n".join(md_lines), encoding="utf-8")
     print(f"\n输出目录: {out_dir}")
     return 0 if summary.passed == summary.total else 2
 

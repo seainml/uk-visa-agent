@@ -42,7 +42,7 @@ final_expect:                           # 终态硬断言（核心）
 | 状态准确率 | 期望状态与实际状态一致的材料占比（含 invalid/pending） | 状态不错 |
 | 校验识别率 | 期望 check 结果与实际一致的占比 | 规则校验是否命中 |
 | 幻觉率 | 报告中出现类别包外材料/断言的比例 | 知识约束是否生效 |
-| FAQ 命中率 | 期望 FAQ 内容出现在回复中的占比 | 知识检索质量 |
+| 轮次断言命中率 | 含 expect.contains 软断言的轮次中全部命中的占比 | 话术/FAQ 内容覆盖 |
 
 ## 4. 运行方式
 
@@ -59,7 +59,8 @@ uv run ukva-eval --case standard_visitor_finance_gap
 
 ## 5. 数据集维护
 
-- 每个签证类别至少 1 个「happy path」用例 + 1 个「缺陷用例」（材料/规则问题，验证校验能力）；
+- 每个签证类别至少 1 个「happy path」用例；关键校验路径至少 1 个「缺陷用例」（材料/规则问题，验证校验能力）；
+- 当前数据集：standard_visitor（happy ×1、财务缺陷、FAQ/进度混合）、student（happy、资金缺陷）、skilled_worker（happy）、spouse（happy）；
 - 知识包变更触发全量回归（`ukva-eval`），失败即阻止合入；
 - 真实对话中暴露的问题 → 转成 eval 用例（防回归），与知识反馈回路配合。
 

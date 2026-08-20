@@ -16,7 +16,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from ..agent.tools import execute_tool
 from ..knowledge.loader import KnowledgeBase
 from ..llm.base import LLMResult, ToolCall
 from ..models import Case, DocStatus, Stage
@@ -34,8 +33,12 @@ YES_WORDS = (
     "是", "有", "好的", "好", "可以", "没问题", "对", "嗯", "提供",
     "ok", "okay", "yes", "确认", "已", "办了", "符合",
 )
-NO_WORDS = ("没有", "不是", "否", "不行", "不能", "还没", "暂无", "不", "no", "未", "没", "不符合")
-GAP_WORDS = ("缺", "还差", "清单", "进度", "还缺", "报告", "材料都", "齐了", "齐吗")
+NO_WORDS = ("没有", "不是", "否", "不行", "不能", "还没", "暂无", "不", "no", "未", "没", "不符合", "无法", "难以")
+# 含否定子串但语义为肯定的复合词（先于 NO 判定）
+NO_SUBSTRING_BUT_YES = ("没问题", "没关系", "不麻烦")
+# 含肯定子串但语义为否定的复合词（先于 YES 判定）
+YES_SUBSTRING_BUT_NO = ("无法提供", "难以提供", "没有提供", "尚未提供", "未能提供")
+GAP_WORDS = ("缺", "还差", "清单", "进度", "还缺", "报告", "材料都", "齐了", "齐吗", "status")
 FAKE_ASK_WORDS = ("？", "吗", "多少", "多久", "怎么", "能", "需要", "费用", "可以吗", "如何", "啥")
 
 
@@ -65,6 +68,9 @@ class StubProvider:
 
     # ---- 工具执行（复用与真实 LLM 相同的工具实现） ----
     def _exec(self, name: str, args: dict[str, Any]) -> str:
+        # 惰性导入：避免 llm ↔ agent 包级循环导入
+        from ..agent.tools import execute_tool
+
         self._tool_seq += 1
         return execute_tool(self.case, self.kb, ToolCall(id=f"stub-{self._tool_seq}", name=name, arguments=args))
 
@@ -214,11 +220,16 @@ class StubProvider:
                 case.pending = {"action": "ask_check", "doc_id": doc_id, "check_id": first.id}
                 return f"好的，已登记{doc.name}。请您确认：{first.ask}"
             if self._is_no(t):
-                item = case.get_document(doc_id)
-                if item:
-                    item.notes = "客户表示暂时无法提供"
-                case.pending = None
-                return self._after_doc_done(note=f"好的，{doc.name}先记下，稍后再补。")
+                # 拒绝计数：同一份材料被拒 2 次 → 标记「暂缺」并跳过，避免死锁
+                refusals = int(pending.get("refusals", 0)) + 1
+                if refusals >= 2:
+                    item = case.get_document(doc_id)
+                    if item:
+                        item.notes = "暂缺（客户暂无法提供）"
+                    case.pending = None
+                    return self._after_doc_done(note=f"好的，{doc.name}先记为暂缺，我们继续其他材料。")
+                case.pending = {"action": "ask_doc", "doc_id": doc_id, "refusals": refusals}
+                return f"好的，{doc.name}先记下。我们继续其他材料，之后您可以随时补充。"
             return f"请问 {doc.name} 您现在可以提供吗？（回复“有/可以提供”或“没有/暂无”）"
 
         if pending.get("action") == "ask_check":
@@ -235,7 +246,13 @@ class StubProvider:
                 hint = check.fail_hint if check else "请按指引重新准备这份材料。"
                 return f"这个需要注意：{hint} 请重新准备后告诉我，我们再核对一次。"
 
-            idx = next(i for i, c in enumerate(checks) if c.id == check_id)
+            try:
+                idx = next(i for i, c in enumerate(checks) if c.id == check_id)
+            except StopIteration:
+                # 知识包变更导致 pending 的 check 已不存在：按整份材料完成处理
+                self._exec("update_document", {"doc_id": doc_id, "status": "validated"})
+                case.pending = None
+                return self._after_doc_done(note=f"好的，{doc.name}校验通过。")
             if idx + 1 < len(checks):
                 nxt = checks[idx + 1]
                 case.pending = {"action": "ask_check", "doc_id": doc_id, "check_id": nxt.id}
@@ -277,9 +294,11 @@ class StubProvider:
         case = self.case
         required = [d for d in case.documents.values() if d.required]
         gaps = [d for d in required if d.status != DocStatus.VALIDATED]
+        # 剩余缺口全部为「暂缺」时，允许带缺口交付（报告会列出缺口与行动项）
+        gaps_all_deferred = bool(gaps) and all("暂缺" in (d.notes or "") for d in gaps)
 
         if self._is_yes(t):
-            if gaps:
+            if gaps and not gaps_all_deferred:
                 self._exec("set_stage", {"stage": "documents"})
                 return self._ask_next_document()
             self._exec("finish_report", {})
@@ -311,7 +330,7 @@ class StubProvider:
     def _next_required_doc(self):
         case = self.case
         for d in case.documents.values():
-            if d.required and d.status != DocStatus.VALIDATED:
+            if d.required and d.status != DocStatus.VALIDATED and "暂缺" not in (d.notes or ""):
                 return d
         return None
 
@@ -351,11 +370,17 @@ class StubProvider:
         return "\n".join(lines)
 
     # ---- 文本分类 ----
+    # 强信号词加权，避免"老公在英国工作"被误判为工签（P2-19）
+    STRONG_CATEGORY_WORDS = {
+        "老公": 3, "老婆": 3, "丈夫": 3, "妻子": 3, "配偶": 3, "伴侣": 2, "结婚": 2,
+        "留学": 2, "学生签证": 2, "工签": 2, "工作签证": 2,
+    }
+
     def _detect_category(self, t: str) -> str | None:
         low = t.lower()
         best, best_score = None, 0
         for cat, kws in CATEGORY_KEYWORDS.items():
-            score = sum(1 for k in kws if k in low)
+            score = sum(self.STRONG_CATEGORY_WORDS.get(k, 1) for k in kws if k in low)
             if score > best_score:
                 best, best_score = cat, score
         return best if best_score > 0 else None
@@ -364,9 +389,15 @@ class StubProvider:
         return any(w in t for w in FAKE_ASK_WORDS) or t.endswith("?")
 
     def _is_yes(self, t: str) -> bool:
+        # 先排除「含肯定子串但语义为否定」的复合词（如"无法提供"含"提供"）
+        if any(w in t for w in YES_SUBSTRING_BUT_NO):
+            return False
         return any(w in t for w in YES_WORDS) and not self._is_no(t)
 
     def _is_no(self, t: str) -> bool:
+        # 先排除「含否定子串但语义为肯定」的复合词（如"没问题"含"没"）
+        if any(w in t for w in NO_SUBSTRING_BUT_YES):
+            return False
         return any(w in t for w in NO_WORDS)
 
     def _yes_no(self, t: str, default: bool = True) -> bool:

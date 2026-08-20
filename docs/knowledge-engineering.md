@@ -93,7 +93,7 @@ risk_flags:                     # 顾问的「直觉」显式化
 ## 5. 专家反馈回路（知识飞轮）
 
 ```
-真实对话/报告（运行时自动沉淀）
+真实对话/报告（会话结束后手动导出，`ukva-cli export-feedback`）
         │  ukva-cli export-feedback --case <case_id> --db data/sessions.db
         ▼
 feedback 记录（knowledge/feedback/<case_id>.yaml）

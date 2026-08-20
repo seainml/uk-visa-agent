@@ -3,7 +3,7 @@ schema_version: 1
 id: spouse_visa
 name: 配偶签证（Spouse/Partner Visa）
 version: 1.0.0
-last_reviewed: 2025-08-01
+last_reviewed: 2026-08-01
 review_status: reviewed
 changelog:
   - version: 1.0.0

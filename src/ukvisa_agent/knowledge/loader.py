@@ -119,7 +119,7 @@ def load_knowledge_base(knowledge_dir: str | Path) -> KnowledgeBase:
             raise KnowledgeError(f"索引 id {category_id} 与文件内 id {pkg.id} 不一致: {filename}")
         packages[category_id] = pkg
 
-    _validate(packages)
+    _validate(packages, common_rules)
     return KnowledgeBase(packages=packages, common_rules=common_rules)
 
 
@@ -144,15 +144,36 @@ def _load_one(path: Path, root: Path) -> KnowledgePackage:
     return pkg
 
 
-def _validate(packages: dict[str, KnowledgePackage]) -> None:
-    """治理检查：id 唯一、check id 全局唯一、版本与 changelog 一致。"""
+def _validate(packages: dict[str, KnowledgePackage], common_rules: KnowledgePackage | None = None) -> None:
+    """治理检查：id 唯一、check id 全局唯一、版本与 changelog 一致、ref 完整性、复审时效。"""
+    import datetime
+    import logging
+
+    logger = logging.getLogger(__name__)
     seen_doc_ids: set[str] = set()
     seen_check_ids: set[str] = set()
+    stale_after = datetime.timedelta(days=180)
     for pkg in packages.values():
+        # 复审时效：last_reviewed 超 180 天 → 警告（防知识过期）
+        try:
+            reviewed = datetime.date.fromisoformat(pkg.last_reviewed)
+            if datetime.date.today() - reviewed > stale_after:
+                logger.warning(
+                    "知识包 %s 距上次复审已超过 180 天（%s），请安排复审",
+                    pkg.id,
+                    pkg.last_reviewed,
+                )
+        except ValueError:
+            logger.warning("知识包 %s 的 last_reviewed 格式非法: %s", pkg.id, pkg.last_reviewed)
         for doc in pkg.required_documents:
             if doc.id in seen_doc_ids:
                 raise KnowledgeError(f"文档 id 重复: {doc.id}")
             seen_doc_ids.add(doc.id)
+            # ref 引用完整性（加载时校验，而非等到运行时）
+            for ref in doc.refs:
+                rule_id = ref.split("#")[-1]
+                if common_rules is None or common_rules.doc_by_id(rule_id) is None:
+                    raise KnowledgeError(f"{pkg.id}/{doc.id}: 引用不存在 {ref}")
             for c in doc.checks:
                 if c.id in seen_check_ids:
                     raise KnowledgeError(f"check id 重复: {c.id}")

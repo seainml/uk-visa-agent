@@ -134,7 +134,9 @@ class CaseReport:
 def evaluate_risks(case: Case, kb: KnowledgeBase) -> list[str]:
     """基于画像与材料状态评估风险（risk_flags 启发式命中）。
 
-    说明：v1 采用启发式匹配（常见画像字段 + 材料校验失败）。
+    匹配按「条件语义」而非 doc_id 硬编码：资金/收入/英语/CoS/关系/住房/学历
+    等按材料名称关键词匹配，避免配偶（doc-sp-income）、学生（doc-st-funds）、
+    工签（doc-sw-finance）等不同命名下规则永不触发。
     schema v2 计划将风险条件改为显式 match 规则（数据驱动），见 knowledge-engineering.md。
     """
     risks: list[str] = []
@@ -144,15 +146,11 @@ def evaluate_risks(case: Case, kb: KnowledgeBase) -> list[str]:
     profile = case.profile
     duration = str(profile.get("duration", ""))
 
-    def any_failed(doc_id: str) -> bool:
-        d = case.get_document(doc_id)
-        return d is not None and any(c.passed is False for c in d.checks.values())
-
-    def any_failed_in(name_keyword: str) -> bool:
+    def any_failed_in(*name_keywords: str) -> bool:
         return any(
             c.passed is False
             for d in case.documents.values()
-            if name_keyword in d.name
+            if any(k in d.name for k in name_keywords)
             for c in d.checks.values()
         )
 
@@ -161,19 +159,44 @@ def evaluate_risks(case: Case, kb: KnowledgeBase) -> list[str]:
         hit = False
         if "首次申请" in cond:
             hit = profile.get("first_time") in ("是", "第一次", "首次")
-        elif "临期大额" in cond or "资金未存满" in cond or "资金不达标" in cond:
-            hit = any_failed("doc-finance")
         elif "6个月" in cond or "六个月" in cond:
             hit = any(k in duration for k in ("6个月", "六个月", "半年"))
-        elif "关系材料不足" in cond:
-            hit = any_failed_in("关系") or any_failed_in("结婚")
-        elif "收入不达门槛" in cond or "收入不达标" in cond:
-            hit = any_failed("doc-income")
-        elif "英语" in cond and ("过期" in cond or "不达标" in cond):
+        elif "临期大额" in cond:
+            hit = any_failed_in("资金", "流水", "存款")
+        elif any(k in cond for k in ("资金", "存款", "流水", "28天", "余额")):
+            hit = any_failed_in("资金", "存款", "流水", "余额")
+        elif any(k in cond for k in ("收入", "薪资", "工资")):
+            hit = any_failed_in("收入", "薪资", "工资")
+        elif "英语" in cond:
             hit = any_failed_in("英语")
+        elif any(k in cond for k in ("CoS", "担保函", "cas", "CAS")):
+            hit = any_failed_in("CoS", "担保函", "CAS")
+        elif any(k in cond for k in ("关系", "结婚", "同居")):
+            hit = any_failed_in("关系", "结婚", "同居")
+        elif "住房" in cond:
+            hit = any_failed_in("住房")
+        elif any(k in cond for k in ("学历", "技能")):
+            hit = any_failed_in("学历", "技能")
         if hit and flag.note not in risks:
             risks.append(flag.note)
     return risks
+
+
+def _human_readable_risks(case: Case, kb: KnowledgeBase) -> list[str]:
+    """把 case.risks（可能含 eligibility:<rule_id>）映射为人话并去重。"""
+    pkg = kb.get(case.visa_category) if case.visa_category else None
+    out: list[str] = []
+    for r in case.risks:
+        if r.startswith("eligibility:") and pkg is not None:
+            rule_id = r.split(":", 1)[1]
+            rule = next((e for e in pkg.eligibility if e.id == rule_id), None)
+            if rule:
+                out.append(rule.fail_hint or f"资格筛查未通过：{rule.question}")
+            else:
+                out.append(f"资格筛查未通过：{rule_id}")
+        else:
+            out.append(r)
+    return out
 
 
 def build_report(case: Case, kb: KnowledgeBase) -> CaseReport:
@@ -222,7 +245,7 @@ def build_report(case: Case, kb: KnowledgeBase) -> CaseReport:
         profile=dict(case.profile),
         rows=rows,
         gaps=gaps,
-        risks=list(case.risks) + evaluate_risks(case, kb),
+        risks=list(dict.fromkeys(_human_readable_risks(case, kb) + evaluate_risks(case, kb))),
         stage=case.stage.value,
     )
 

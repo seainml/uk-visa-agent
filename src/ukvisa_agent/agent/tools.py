@@ -159,6 +159,13 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
     if name == "select_category":
         category_id = str(args["category_id"])
         kb.get(category_id)  # 校验存在
+        if case.visa_category and case.visa_category != category_id:
+            # 中途换类别：清空旧画像/材料/筛查/风险，避免新旧混杂
+            case.profile = {}
+            case.documents = {}
+            case.eligibility = {}
+            case.risks = []
+            case.pending = None
         case.visa_category = category_id
         if case.stage == Stage.NEW:
             case.stage = Stage.PROFILE
@@ -170,7 +177,8 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
         return f"已记录 {field}: {value}"
 
     if name == "set_eligibility":
-        rule_id, passed = str(args["rule_id"]), bool(args["passed"])
+        rule_id = str(args["rule_id"])
+        passed = args.get("passed") is True  # 只接受 JSON 布尔 true
         case.eligibility[rule_id] = passed
         return f"资格筛查 {rule_id}: {'通过' if passed else '未通过'}"
 
@@ -179,6 +187,11 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
         doc = kb.resolve_document(case.visa_category, doc_id) if case.visa_category else None
         if doc is None:
             return f"未知文档: {doc_id}"
+        # 确保 case 中存在该材料条目（可选材料不会被 set_stage 初始化，需在此创建）
+        if case.get_document(doc_id) is None:
+            case.ensure_document(
+                DocumentItem(doc_id=doc.id, name=doc.name, required=doc.required)
+            )
         case.pending = {"action": "ask_doc", "doc_id": doc_id}
         return f"已请求客户提供: {doc.name}"
 
@@ -190,7 +203,6 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
         item.status = DocStatus(status)
         if status == DocStatus.COLLECTED.value:
             item.submitted_at = time.time()
-        if status == DocStatus.COLLECTED.value:
             # 重新收集：重置旧校验结果
             for c in item.checks.values():
                 c.passed = None
@@ -198,7 +210,7 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
 
     if name == "record_check":
         doc_id, check_id = str(args["doc_id"]), str(args["check_id"])
-        passed = bool(args["passed"])
+        passed = args.get("passed") is True  # 只接受 JSON 布尔 true
         note = str(args.get("note", ""))
         item = case.get_document(doc_id)
         if item is None:
@@ -210,9 +222,9 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
 
     if name == "set_stage":
         stage = Stage(str(args["stage"]))
-        case.stage = stage
         if stage == Stage.DOCUMENTS and case.visa_category:
             _init_documents(case, kb)
+        case.stage = stage
         return f"阶段已切换: {stage.value}"
 
     if name == "finish_report":

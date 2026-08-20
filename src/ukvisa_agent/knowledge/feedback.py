@@ -25,7 +25,7 @@ FEEDBACK_SCHEMA = 1
 SEVERITIES = ("info_missing", "rule_error", "wording")
 STATUSES = ("open", "applied")
 
-CORRECTION_TYPES = ("faq_add", "check_fix")
+CORRECTION_TYPES = ("faq_add", "check_fix", "eligibility_fix", "risk_fix")
 
 
 @dataclass
@@ -110,6 +110,8 @@ def ingest_feedback(feedback_path: str | Path, knowledge_dir: str | Path, apply:
     """把反馈的 corrections 转为知识包变更。
 
     返回变更计划列表；apply=True 时写入知识包文件（自动 bump 版本 + changelog）。
+    计划中存在无法解析的 correction（type=error）时**不**标记 feedback 为 applied，
+    避免纠正意见静默丢失；调用方应修复 feedback 后重新 ingest。
     """
     fb = load_feedback(feedback_path)
     if fb.category not in load_knowledge_base(knowledge_dir).packages:
@@ -117,8 +119,11 @@ def ingest_feedback(feedback_path: str | Path, knowledge_dir: str | Path, apply:
 
     plan = _build_plan(fb, knowledge_dir)
     if apply:
+        has_errors = any(item.get("type") == "error" for item in plan)
         _apply_plan(plan, fb, knowledge_dir)
-        _mark_applied(feedback_path, fb)
+        if not has_errors:
+            _mark_applied(feedback_path, fb)
+        # 有 error 时保持 feedback 为 open，由调用方提示修复后重新 ingest
     return plan
 
 
@@ -165,6 +170,46 @@ def _build_plan(fb: Feedback, knowledge_dir: str | Path) -> list[dict]:
                     "new_value": c.get("value"),
                 }
             )
+        elif ctype == "eligibility_fix":
+            rule = next((r for r in pkg.eligibility if r.id == c.get("rule_id")), None)
+            if rule is None:
+                plan.append({"type": "error", "message": f"类别 {fb.category} 无资格规则 {c.get('rule_id')}"})
+                continue
+            field_name = c.get("field", "fail_hint")
+            if field_name not in ("accept", "fail_hint", "question"):
+                plan.append({"type": "error", "message": f"不支持修改字段 {field_name}"})
+                continue
+            plan.append(
+                {
+                    "type": "eligibility_fix",
+                    "category": fb.category,
+                    "file": pkg.source_path,
+                    "rule_id": rule.id,
+                    "field": field_name,
+                    "old_value": getattr(rule, field_name),
+                    "new_value": c.get("value"),
+                }
+            )
+        elif ctype == "risk_fix":
+            flag = next((f for f in pkg.risk_flags if f.id == c.get("risk_id")), None)
+            if flag is None:
+                plan.append({"type": "error", "message": f"类别 {fb.category} 无风险项 {c.get('risk_id')}"})
+                continue
+            field_name = c.get("field", "note")
+            if field_name not in ("note", "condition"):
+                plan.append({"type": "error", "message": f"不支持修改字段 {field_name}"})
+                continue
+            plan.append(
+                {
+                    "type": "risk_fix",
+                    "category": fb.category,
+                    "file": pkg.source_path,
+                    "risk_id": flag.id,
+                    "field": field_name,
+                    "old_value": getattr(flag, field_name),
+                    "new_value": c.get("value"),
+                }
+            )
     return plan
 
 
@@ -189,6 +234,14 @@ def _apply_plan(plan: list[dict], fb: Feedback, knowledge_dir: str | Path) -> No
                     for ch in d.get("checks", []):
                         if ch.get("id") == item["check_id"]:
                             ch[item["field"]] = item["new_value"]
+        elif item["type"] == "eligibility_fix":
+            for rule in raw.get("eligibility", []):
+                if rule.get("id") == item["rule_id"]:
+                    rule[item["field"]] = item["new_value"]
+        elif item["type"] == "risk_fix":
+            for flag in raw.get("risk_flags", []):
+                if flag.get("id") == item["risk_id"]:
+                    flag[item["field"]] = item["new_value"]
 
     # 版本 bump + changelog
     for file, raw in files.items():

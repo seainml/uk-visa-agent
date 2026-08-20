@@ -1,0 +1,79 @@
+# 配偶签证（Spouse/Partner）— 全流程 happy path（验证第 4 个类别）
+id: spouse_visa_happy
+category: spouse_visa
+description: "英籍配偶客户完整走完流程，含关系证明、A1 英语、收入门槛、住房等配偶特有材料"
+script:
+  - user: "我想申请英国配偶签证，和我先生团聚"
+    expect:
+      contains: ["身份"]
+  - user: "英国公民"
+    expect:
+      contains: ["关系形式"]
+  - user: "已婚"
+    expect:
+      contains: ["多久"]
+  - user: "在一起两年了"
+    expect:
+      contains: ["英语水平"]
+  - user: "A2"
+    expect:
+      contains: ["收入"]
+  - user: "合计年收入三万五千英镑"
+    expect:
+      contains: ["子女"]
+  - user: "无子女"
+    expect:
+      contains: ["住房"]
+  - user: "伦敦自有住房"
+    expect:
+      contains: ["资格"]
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+    expect:
+      contains: ["护照"]
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["结婚证"]
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["收入证明"]
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["BRP"]
+  - user: "是"
+  - user: "是"
+  - user: "确认"
+    expect:
+      contains: ["报告"]
+final_expect:
+  stage: delivered
+  documents:
+    doc-sp-passports: validated
+    doc-sp-relationship: validated
+    doc-sp-english: validated
+    doc-sp-income: validated
+    doc-sp-accommodation: validated
+    doc-sp-partner-status: validated
+  checks:
+    chk-sp-06: true
+    chk-sp-08: true
+  report_contains: ["材料清单", "校验通过"]
+  report_not_contains: ["肺结核"]

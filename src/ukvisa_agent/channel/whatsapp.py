@@ -2,6 +2,7 @@
 
 - send(): 调用 Graph API 发文本消息；
 - parse_webhook(): 解析 Meta 的入站 webhook payload；
+- verify_signature(): 校验 webhook POST 的 X-Hub-Signature-256（App Secret HMAC）；
 - 未配置凭据时进入 mock 模式（日志输出），保证本地/CI 可跑。
 
 卡点说明：真实收发需要 Meta Business 账号、WhatsApp Business 号码、
@@ -10,8 +11,11 @@ webhook 公网回调与令牌校验；本适配器已实现调用逻辑，配置
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import os
+import secrets
 from typing import Any
 
 import httpx
@@ -22,6 +26,7 @@ logger = logging.getLogger(__name__)
 
 GRAPH_BASE = "https://graph.facebook.com"
 DEFAULT_VERSION = "v21.0"
+SIGNATURE_HEADER = "x-hub-signature-256"
 
 
 class WhatsAppAdapter:
@@ -30,12 +35,14 @@ class WhatsAppAdapter:
         token: str | None = None,
         phone_number_id: str | None = None,
         verify_token: str | None = None,
+        app_secret: str | None = None,
         api_version: str = DEFAULT_VERSION,
         http_client: httpx.Client | None = None,
     ):
         self.token = token or os.environ.get("WHATSAPP_TOKEN")
         self.phone_number_id = phone_number_id or os.environ.get("WHATSAPP_PHONE_NUMBER_ID")
         self.verify_token = verify_token or os.environ.get("WHATSAPP_VERIFY_TOKEN")
+        self.app_secret = app_secret or os.environ.get("WHATSAPP_APP_SECRET")
         self.api_version = api_version
         self._http = http_client or httpx.Client(timeout=15.0)
         self.mock = not (self.token and self.phone_number_id)
@@ -63,9 +70,21 @@ class WhatsAppAdapter:
 
     def verify_webhook(self, mode: str, token: str, challenge: str) -> str | None:
         """Meta 的 webhook 订阅验证（GET /webhook/whatsapp）。"""
-        if mode == "subscribe" and token and token == self.verify_token:
+        if mode == "subscribe" and token and secrets.compare_digest(token, self.verify_token or ""):
             return challenge
         return None
+
+    def verify_signature(self, raw_body: bytes, signature: str | None) -> bool:
+        """校验 webhook POST 签名（HMAC-SHA256(APP_SECRET, raw_body)）。
+
+        未配置 app_secret 时放行（dev/mock 模式），配置后强制校验。
+        """
+        if not self.app_secret:
+            return True
+        if not signature or not signature.startswith("sha256="):
+            return False
+        expected = hmac.new(self.app_secret.encode(), raw_body, hashlib.sha256).hexdigest()
+        return secrets.compare_digest(expected, signature[len("sha256="):])
 
     @staticmethod
     def parse_webhook(payload: dict[str, Any]) -> list[InboundMessage]:

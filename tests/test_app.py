@@ -46,6 +46,50 @@ def test_webhook_verify_rejects_bad_token(tmp_path):
     assert resp.status_code == 403
 
 
+def test_webhook_signature_required_when_secret_set(tmp_path, monkeypatch):
+    """配置 WHATSAPP_APP_SECRET 后，无签名/坏签名的 POST 必须被拒绝。"""
+    import hashlib
+    import hmac
+    import json
+
+    monkeypatch.setenv("WHATSAPP_APP_SECRET", "test-app-secret")
+    client = TestClient(create_app(provider="stub", db_path=str(tmp_path / "s.db")))
+
+    payload = {"entry": []}
+    # 无签名 → 403
+    resp = client.post("/webhook/whatsapp", json=payload)
+    assert resp.status_code == 403
+    # 坏签名 → 403
+    resp = client.post(
+        "/webhook/whatsapp", json=payload, headers={"X-Hub-Signature-256": "sha256=deadbeef"}
+    )
+    assert resp.status_code == 403
+    # 正确签名 → 200
+    raw = json.dumps(payload).encode()
+    expected = "sha256=" + hmac.new(b"test-app-secret", raw, hashlib.sha256).hexdigest()
+    resp = client.post("/webhook/whatsapp", content=raw, headers={"X-Hub-Signature-256": expected})
+    assert resp.status_code == 200
+
+
+def test_api_token_middleware(tmp_path):
+    """配置 UKVA_API_TOKEN 后 /api/* 需要 Bearer token。"""
+    import os
+
+    os.environ["UKVA_API_TOKEN"] = "s3cret"
+    try:
+        client = TestClient(create_app(provider="stub", db_path=str(tmp_path / "s.db")))
+        resp = client.post("/api/messages", json={"contact_id": "u", "text": "hi"})
+        assert resp.status_code == 401
+        resp = client.post(
+            "/api/messages",
+            json={"contact_id": "u", "text": "hi"},
+            headers={"Authorization": "Bearer s3cret"},
+        )
+        assert resp.status_code == 200
+    finally:
+        os.environ.pop("UKVA_API_TOKEN", None)
+
+
 def test_webhook_inbound_flow(client):
     """完整入站路径：Meta payload → parse → 对话处理 → 出站（mock 模式）。"""
     payload = {

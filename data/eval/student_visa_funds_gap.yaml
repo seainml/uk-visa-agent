@@ -1,0 +1,58 @@
+# 学生签证 — 资金缺陷：未存满 28 天 → 校验失败 → 重做 → 通过
+id: student_visa_funds_gap
+category: student_visa
+description: "存款未满 28 天被顾问识别为不合格，客户补齐存期后校验通过"
+script:
+  - user: "我想申请去英国读硕士"
+  - user: "伦敦大学学院"
+  - user: "已获得"
+  - user: "硕士"
+  - user: "学费加住宿一年大概四万英镑"
+  - user: "存了三十万人民币，才存了十天"
+  - user: "雅思 6.5"
+  - user: "无签证"
+    expect:
+      contains: ["资格"]
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "有"
+  - user: "是"
+  - user: "有"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["28 天"]
+  - user: "不是，才存了十天"
+    expect:
+      contains: ["28 天", "拒签"]
+  - user: "好的，我等存满 28 天再递交"
+  - user: "是，已经存满一个月了"
+  - user: "够"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "确认"
+final_expect:
+  stage: delivered
+  documents:
+    doc-st-passport: validated
+    doc-st-cas: validated
+    doc-st-funds: validated
+    doc-st-english: validated
+    doc-st-academic: validated
+    doc-st-tb: validated
+  checks:
+    chk-st-05: true
+  report_contains: ["资金证明", "校验通过"]

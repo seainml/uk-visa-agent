@@ -71,6 +71,6 @@ def aggregate(results: list[CaseResult]) -> EvalSummary:
         "doc_status_accuracy": status_ok / status_total if status_total else 0.0,
         "check_accuracy": check_ok / check_total if check_total else 0.0,
         "hallucination_rate": hallucinated / total if total else 0.0,
-        "faq_hit_rate": turn_ok / turn_total if turn_total else 0.0,
+        "turn_contains_hit_rate": turn_ok / turn_total if turn_total else 0.0,
     }
     return EvalSummary(total=total, passed=passed, metrics=metrics, results=results)

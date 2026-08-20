@@ -76,16 +76,31 @@ def _cmd_ingest_feedback(args: argparse.Namespace) -> int:
     for item in plan:
         if item.get("type") == "error":
             print(f"  [错误] {item['message']}")
-        else:
-            if item["type"] == "faq_add":
-                print(f"  [faq_add] {item['category']}: {item['q']}")
-            else:
-                print(
-                    f"  [check_fix] {item['category']}/{item['doc_id']}/{item['check_id']}.{item['field']}: "
-                    f"{item['old_value']!r} -> {item['new_value']!r}"
-                )
+        elif item["type"] == "faq_add":
+            print(f"  [faq_add] {item['category']}: {item['q']}")
+        elif item["type"] == "check_fix":
+            print(
+                f"  [check_fix] {item['category']}/{item['doc_id']}/{item['check_id']}.{item['field']}: "
+                f"{item['old_value']!r} -> {item['new_value']!r}"
+            )
+        elif item["type"] == "eligibility_fix":
+            print(
+                f"  [eligibility_fix] {item['category']}/{item['rule_id']}.{item['field']}: "
+                f"{item['old_value']!r} -> {item['new_value']!r}"
+            )
+        elif item["type"] == "risk_fix":
+            print(
+                f"  [risk_fix] {item['category']}/{item['risk_id']}.{item['field']}: "
+                f"{item['old_value']!r} -> {item['new_value']!r}"
+            )
     if not args.apply:
         print("\n（dry-run：未写入。加 --apply 应用变更并 bump 知识包版本）")
+        return 0
+
+    has_errors = any(item.get("type") == "error" for item in plan)
+    if has_errors:
+        print("\n⚠️ 存在无法应用的 correction：有效项已写入，但反馈记录保持 open（未标记 applied）。")
+        print("   请修正 feedback 文件中的错误项后重新 ingest，避免纠正意见丢失。")
     else:
         print("\n已应用。请检查 git diff 并提交（知识变更走 PR 评审 + eval 回归）。")
     return 0

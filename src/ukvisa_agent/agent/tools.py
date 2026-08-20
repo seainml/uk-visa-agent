@@ -218,9 +218,10 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
     if name == "finish_report":
         from ..deliverable.report import build_and_save_report
 
-        path = build_and_save_report(case, kb)
+        # 先标记交付状态，报告内「流程阶段」才准确
         case.stage = Stage.DELIVERED
         case.pending = None
+        path = build_and_save_report(case, kb)
         return f"报告已生成: {path}"
 
     return f"未知工具: {name}"

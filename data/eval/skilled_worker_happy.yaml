@@ -1,0 +1,85 @@
+# 技术工人签证（Skilled Worker）— 全流程 happy path（含 CoS、B1、28 天资金、TB）
+id: skilled_worker_happy
+category: skilled_worker
+description: "软件工程师客户完整走完流程，含担保函、英语 B1、资金 28 天、肺结核检测等工签特有材料"
+script:
+  - user: "我想申请英国工作签证，软件工程师岗位"
+    expect:
+      contains: ["offer"]
+  - user: "已获得正式 offer"
+    expect:
+      contains: ["担保资质"]
+  - user: "是，雇主有担保资质"
+    expect:
+      contains: ["SOC"]
+  - user: "SOC 2136，offer 里注明了"
+    expect:
+      contains: ["年薪"]
+  - user: "税前年薪四万二英镑"
+    expect:
+      contains: ["B1"]
+  - user: "已考取 B1，雅思 UKVI 5.5"
+    expect:
+      contains: ["家属"]
+  - user: "不带家属"
+    expect:
+      contains: ["身份状态"]
+  - user: "在中国境内"
+    expect:
+      contains: ["资格"]
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+    expect:
+      contains: ["护照"]
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["CoS"]
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["28 天"]
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["肺结核"]
+  - user: "是"
+  - user: "是"
+  - user: "确认"
+    expect:
+      contains: ["报告"]
+final_expect:
+  stage: delivered
+  documents:
+    doc-sw-passport: validated
+    doc-sw-cos: validated
+    doc-sw-english: validated
+    doc-sw-qualification: validated
+    doc-sw-finance: validated
+    doc-sw-tb: validated
+  checks:
+    chk-sw-fin-01: true
+    chk-sw-cos-01: true
+  report_contains: ["担保函", "材料清单", "校验通过"]
+  report_not_contains: ["配偶签证"]

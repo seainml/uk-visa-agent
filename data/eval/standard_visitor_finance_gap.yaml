@@ -1,0 +1,47 @@
+# 标准访客签证 — 资金证明缺陷：流水过旧 → 校验失败 → 重做 → 通过
+id: standard_visitor_finance_gap
+category: standard_visitor
+description: "银行流水超过 31 天被顾问识别为不合格，客户重打后校验通过"
+script:
+  - user: "我想去英国旅游，帮我看下材料"
+  - user: "旅游"
+    expect:
+      contains: ["停留多久"]
+  - user: "一周"
+  - user: "下个月"
+  - user: "在职员工"
+  - user: "我在银行工作"
+  - user: "月收入三万"
+  - user: "第一次申请"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "有"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["31 天"]
+  - user: "不是，流水是一个月前的"
+    expect:
+      contains: ["重新", "31 天"]
+  - user: "好的，我重新打印了"
+  - user: "是，新流水是最近开的"
+  - user: "够"
+  - user: "是"
+  - user: "有"
+  - user: "有，HR开了"
+  - user: "相符"
+  - user: "有"
+  - user: "有"
+  - user: "确认"
+final_expect:
+  stage: delivered
+  documents:
+    doc-passport: validated
+    doc-finance: validated
+    doc-employment: validated
+    doc-itinerary: validated
+  checks:
+    chk-fin-01: true
+    chk-fin-02: true
+  report_contains: ["资金证明", "校验通过"]

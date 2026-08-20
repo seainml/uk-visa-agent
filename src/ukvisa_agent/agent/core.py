@@ -1,0 +1,107 @@
+"""AgentCore —— 对话处理核心。
+
+实现 agentic loop：generate → 执行工具 → 把 assistant tool_calls 消息与 tool 结果
+回填进对话 → 再生成，直到产出最终文本。
+对 provider 无感：StubProvider（确定性）与 OpenAIProvider（真实 LLM）走同一协议。
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from typing import Any
+
+from ..knowledge.loader import KnowledgeBase
+from ..llm.base import LLMProvider
+from ..llm.stub_provider import StubProvider
+from ..models import Case, Message, Role
+from .prompts import build_system_prompt
+from .tools import execute_tool, tool_definitions
+
+MAX_ITERATIONS = 6
+
+
+class AgentCore:
+    def __init__(
+        self,
+        provider_factory: Callable[[Case], LLMProvider],
+        knowledge: KnowledgeBase,
+        max_iterations: int = MAX_ITERATIONS,
+    ):
+        """provider_factory: 按 case 构造 LLM provider（stub 需要绑定当前 case）。"""
+        self.provider_factory = provider_factory
+        self.knowledge = knowledge
+        self.max_iterations = max_iterations
+        self._tools = tool_definitions()
+
+    def handle(self, case: Case, user_text: str, attachments: list[str] | None = None) -> list[str]:
+        """处理一条用户消息，返回 agent 的回复文本列表。会直接修改 case（消息、状态、材料）。"""
+        case.messages.append(Message(role=Role.USER, text=user_text, attachments=attachments or []))
+        case.touch()
+
+        system = build_system_prompt(case, self.knowledge)
+        messages: list[dict[str, Any]] = [
+            {"role": m.role.value, "content": m.text} for m in case.messages
+        ]
+        replies: list[str] = []
+        provider = self.provider_factory(case)
+
+        for _ in range(self.max_iterations):
+            result = provider.generate(system, messages, self._tools)
+            executed = False
+            if result.tool_calls:
+                # 1) 把 assistant 的 tool_calls 消息写入对话（OpenAI 协议要求）
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": tc.id,
+                                "type": "function",
+                                "function": {
+                                    "name": tc.name,
+                                    "arguments": json.dumps(tc.arguments, ensure_ascii=False),
+                                },
+                            }
+                            for tc in result.tool_calls
+                        ],
+                    }
+                )
+                # 2) 逐个执行并回填 tool 结果
+                for tc in result.tool_calls:
+                    output = execute_tool(case, self.knowledge, tc)
+                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": output})
+                    executed = True
+            if result.text:
+                replies.append(result.text)
+                break
+            if not executed:
+                break
+
+        if replies:
+            case.messages.append(Message(role=Role.ASSISTANT, text="\n\n".join(replies)))
+            case.touch()
+        return replies
+
+
+def stub_factory(knowledge: KnowledgeBase):
+    """构造 StubProvider 工厂（每次会话绑定当前 case）。"""
+
+    def make(case: Case) -> StubProvider:
+        return StubProvider(knowledge=knowledge, case=case)
+
+    return make
+
+
+def openai_factory(provider: LLMProvider | None = None):
+    """构造 OpenAIProvider 工厂（共享实例）。"""
+
+    def make(_case: Case) -> LLMProvider:
+        if provider is not None:
+            return provider
+        from ..llm.openai_provider import OpenAIProvider
+
+        return OpenAIProvider()
+
+    return make

@@ -1,0 +1,220 @@
+# Skilled Worker（技术工人）工作签证知识包 —— 面向中国申请人，2024-2025 年规则。
+# 注意：签证费、薪资门槛、短缺职业列表等具体金额与规则会变动，话术中以「以官网最新为准」兜底。
+schema_version: 1
+id: skilled_worker
+name: 技术工人签证（Skilled Worker）
+version: 1.0.0
+last_reviewed: 2025-08-01
+review_status: reviewed
+changelog:
+  - version: 1.0.0
+    date: 2025-08-01
+    change: 初始化技术工人工作签证知识包（2024-2025 年规则）
+    author: knowledge-team
+
+summary: |
+  Skilled Worker 签证适用于获得英国持有担保资质（Sponsor Licence）雇主正式工作
+  邀请的技术人才，允许在英国工作、生活并累计永居年限。核心审查围绕「雇主资质、
+  技能等级、薪资门槛、英语能力、担保函（CoS）」五个要素展开。
+
+profile_fields:
+  - id: job_offer
+    ask: "您是否已获得英国雇主的正式工作 offer（含工资与职位信息）？"
+    options: [已获得正式 offer, 正在洽谈中, 尚未获得]
+  - id: sponsor_licence
+    ask: "您的雇主是否持有英国内政部颁发的担保资质（Sponsor Licence）？"
+    options: [是，已确认, 否/不清楚, 雇主正在申请中]
+  - id: soc_code
+    ask: "您的工作岗位对应的职业代码（SOC code）是多少？雇主是否已在 offer 中注明？"
+  - id: salary
+    ask: "您的税前年薪大约是多少英镑（或折算成等值人民币的月薪/年薪）？"
+  - id: english_level
+    ask: "您的英语水平是否已达到 B1（听说读写四项）？是否有可用的考试成绩？"
+    options: [已考取 B1 及以上成绩, 有成绩但不确定等级, 尚未参加考试]
+  - id: dependants
+    ask: "您是否计划携带家属（配偶/伴侣、未成年子女）一同前往英国？"
+    options: [是, 否]
+  - id: current_status
+    ask: "您目前的签证/身份状态是？"
+    options: [在中国境内, 持英国学生签证在英, 持其他英国签证在英, 其他]
+
+eligibility:
+  - id: el-sw-01
+    question: "雇主担保资质"
+    accept: "雇主持有有效的担保资质（Sponsor Licence），且职位在可担保的职业清单内"
+    fail_hint: "请先与雇主确认其担保资质状态及职位是否可担保；若雇主无资质，可考虑换一家有资质的雇主或请雇主先申请资质。"
+  - id: el-sw-02
+    question: "技能要求"
+    accept: "工作满足 RQF3 及以上技能要求（大多数技术类、管理类岗位符合）"
+    fail_hint: "请核对岗位对应的 SOC code 技能等级，低技能岗位（如部分体力劳动）不符合申请条件。"
+  - id: el-sw-03
+    question: "薪资门槛"
+    accept: "年薪达到最低门槛（一般情况为 £38,700；短缺职业列表、应届毕业生、博士等情形可享受折扣，具体以官网最新为准）"
+    fail_hint: "请提供工资单/合同核实年薪；若低于门槛，确认岗位是否属于短缺职业或可适用薪资折扣，并咨询雇主。"
+  - id: el-sw-04
+    question: "英语能力"
+    accept: "英语达到 B1 水平（听说读写），或持有受认可高校的全英文授课学历证明"
+    fail_hint: "请报考受认可的 SELT 考试（如雅思 UKVI）达到 B1，或提供英文授课学历证明。"
+  - id: el-sw-05
+    question: "担保函（CoS）"
+    accept: "雇主已为您分配担保函（Certificate of Sponsorship），申请时可提供 CoS 编号"
+    fail_hint: "CoS 由雇主在内政部担保管理系统（SMS）中分配，请向雇主索取 CoS 编号及副本。"
+
+required_documents:
+  - id: doc-sw-passport
+    name: 有效护照
+    type: passport
+    required: true
+    notes: "护照需在预计工作期内有效；如有旧护照（含过往签证记录）建议一并提供。"
+    checks:
+      - id: chk-sw-pass-01
+        label: 有效期覆盖工作期
+        ask: "护照有效期是否覆盖预计的工作与停留期间？"
+        fail_hint: "建议先更新护照再递交申请，避免因有效期不足被要求补充材料。"
+      - id: chk-sw-pass-02
+        label: 个人信息页清晰
+        ask: "护照个人信息页扫描件是否清晰、完整、无遮挡？"
+        fail_hint: "请重新扫描个人信息页，确保姓名、号码、有效期等信息清晰可读。"
+
+  - id: doc-sw-cos
+    name: 担保函（Certificate of Sponsorship）
+    type: cos
+    required: true
+    notes: "由雇主分配的电子担保函，包含唯一的 CoS 编号（格式如 123456789012）；申请时需填写该编号。"
+    checks:
+      - id: chk-sw-cos-01
+        label: CoS 编号有效
+        ask: "雇主是否已提供有效的 CoS 编号，且该编号尚未被使用/过期？"
+        fail_hint: "请向雇主确认 CoS 状态；如编号已过期或被占用，需请雇主在担保管理系统中重新分配。"
+      - id: chk-sw-cos-02
+        label: 信息与 offer 一致
+        ask: "CoS 上的岗位、薪资、雇主信息是否与您的工作 offer 一致？"
+        fail_hint: "如不一致请雇主更正 CoS，避免签证官质疑材料真实性。"
+      - id: chk-sw-cos-03
+        label: CoS 副本留存
+        ask: "是否已向雇主索取 CoS 的完整副本并核对无误？"
+        fail_hint: "请保存 CoS 电子副本，作为核对信息与日后换雇主、永居申请的依据。"
+
+  - id: doc-sw-english
+    name: 英语能力证明（B1）
+    type: english_proof
+    required: true
+    notes: "受认可的 SELT 考试成绩（如雅思 UKVI）或英文授课学历证明；SELT 成绩自考试之日起 2 年内有效。"
+    checks:
+      - id: chk-sw-eng-01
+        label: 达到 B1 等级
+        ask: "英语考试成绩是否达到 B1 及以上（听说读写四项）？"
+        fail_hint: "如未达标，请报考受认可机构的 SELT 考试（如雅思 UKVI for UKVI）并达到 B1。"
+      - id: chk-sw-eng-02
+        label: 成绩在有效期内
+        ask: "英语成绩是否仍在有效期内（SELT 一般 2 年）？"
+        fail_hint: "过期成绩无效，请重新考试或改用受认可学历的英文授课证明。"
+      - id: chk-sw-eng-03
+        label: 学历豁免证明
+        ask: "若以学历豁免英语要求，该学历是否为英文授课、且学校在受认可名单内？"
+        fail_hint: "请向学校索取英文授课证明；如无法提供，请改考 SELT 考试。"
+
+  - id: doc-sw-qualification
+    name: 学历/技能证明
+    type: qualification
+    required: true
+    notes: "证明您具备所申请岗位要求的教育背景或职业技能，需与 SOC code 对应职位的技能要求匹配。"
+    refs: [document_rules#rule-translation]
+    checks:
+      - id: chk-sw-qual-01
+        label: 与岗位匹配
+        ask: "学历/技能证明是否与岗位的 SOC code 技能要求相匹配？"
+        fail_hint: "如专业不完全对口，请补充相关工作经验证明或职业资格证书。"
+      - id: chk-sw-qual-02
+        label: 非英文材料翻译
+        ask: "学历证书等非英文材料是否已准备正规翻译件？"
+        fail_hint: "请提供正规翻译公司出具的翻译件并附译者声明（见通用文档规则）。"
+
+  - id: doc-sw-finance
+    name: 资金证明（存款证明）
+    type: bank_statement
+    required: true
+    notes: "需证明在申请日前连续 28 天账户余额不低于 £1,270（如雇主已担保维持费 Certified Maintenance，可豁免）。"
+    refs: [document_rules#rule-translation]
+    checks:
+      - id: chk-sw-fin-01
+        label: 连续 28 天达标
+        ask: "银行账户是否在递交申请前连续 28 天保持不低于 £1,270 的余额？"
+        fail_hint: "请提前规划存款并保留 28 天以上流水；若余额波动，以日均/最低余额为准重新计算。"
+      - id: chk-sw-fin-02
+        label: 余额金额充足
+        ask: "存款金额是否达到 £1,270（或按携眷人数相应增加）？"
+        fail_hint: "携带家属需准备额外资金，请按官网最新标准补足存款。"
+      - id: chk-sw-fin-03
+        label: 资金来源可说明
+        ask: "存款来源是否可清晰说明（工资、储蓄等），而非临期大额转入？"
+        fail_hint: "临期大额转入易被质疑，请准备资金来源说明或拉取更长的流水记录。"
+      - id: chk-sw-fin-04
+        label: 雇主担保豁免确认
+        ask: "若雇主承担维持费担保，是否已取得雇主出具的书面确认？"
+        fail_hint: "请向雇主索取担保维持费确认文件，否则仍需提供个人存款证明。"
+
+  - id: doc-sw-tb
+    name: 肺结核检测证明（TB test）
+    type: tb_certificate
+    required: true
+    notes: "中国大陆属于需提交肺结核检测证明的国家/地区；须在英国内政部认可的医疗机构检测，检测证明自出具之日起 6 个月内有效。"
+    checks:
+      - id: chk-sw-tb-01
+        label: 指定机构检测
+        ask: "是否在英国内政部认可的肺结核检测机构完成检测？"
+        fail_hint: "请预约内政部认可的中国境内检测机构（如部分出入境体检中心）重新检测。"
+      - id: chk-sw-tb-02
+        label: 6 个月内有效
+        ask: "肺结核检测证明是否在出具之日起 6 个月内递交？"
+        fail_hint: "如证明即将过期或已过期，请尽快重新预约检测。"
+
+  - id: doc-sw-police
+    name: 无犯罪记录证明（如适用）
+    type: police_certificate
+    required: false
+    notes: "部分岗位（如教育、医疗、金融等敏感职业）或签证官个案要求时需提供；由中国公安机关出具并附公证翻译。"
+    refs: [document_rules#rule-translation]
+    checks:
+      - id: chk-sw-pol-01
+        label: 是否被要求提供
+        ask: "您的岗位类型或雇主是否要求提供无犯罪记录证明？"
+        fail_hint: "请与雇主确认岗位要求；如不确定，可先备好证明以应对补件通知。"
+      - id: chk-sw-pol-02
+        label: 公证与翻译齐全
+        ask: "无犯罪记录证明是否已完成公证，并附正规翻译件？"
+        fail_hint: "请到公证处办理中英文公证，并确认翻译件符合通用文档规则。"
+
+faq:
+  - q: "Skilled Worker 签证费是多少？"
+    a: "3 年及以下约 £827（境外申请），3 年以上约 £1,636；另需缴纳每年 £1,035 的移民健康附加费（IHS）。具体金额随政策调整，以官网最新为准。"
+    keywords: [费用, 签证费, 多少钱, fee, IHS, 健康附加费]
+  - q: "申请处理需要多久？"
+    a: "境外申请通常在 3 周内出结果；可付费加急（5 个工作日 / 1 个工作日），以签证中心实际开放的服务为准。"
+    keywords: [处理时长, 多久, 出签, processing, 加急]
+  - q: "拿到签证后可以跳槽或换雇主吗？"
+    a: "可以，但需在新雇主分配新的 CoS 后申请更新（Change of Employer）。期间不可为未担保的新雇主工作，且两次申请之间签证需保持有效。"
+    keywords: [跳槽, 换雇主, change employer, 更新]
+  - q: "Skilled Worker 签证如何累计永居（ILR）年限？"
+    a: "持该签证在英国合法居住满 5 年（期间离境累计不超过 180 天/年），并满足薪资与英语、Life in the UK 测试要求后，可申请永居；具体以官网最新为准。"
+    keywords: [永居, ILR, 定居, 5年, settlement, 累计]
+  - q: "家属可以随行吗？如何申请家属签证？"
+    a: "可以。配偶/民事伴侣及未满 18 岁子女可申请家属签证（Dependant visa），需与主申请人同时或随后申请，并满足相应资金与关系证明要求。"
+    keywords: [家属, 配偶, 子女, dependant, 携眷]
+  - q: "什么是短缺职业列表？薪资有折扣吗？"
+    a: "短缺职业列表（Shortage Occupation List）上的岗位可享受更低的薪资门槛与签证费优惠，但该列表定期更新，是否适用请以官网最新名单为准。"
+    keywords: [短缺职业, shortage, 折扣, 薪资]
+
+risk_flags:
+  - id: rf-sw-01
+    condition: "年薪低于一般薪资门槛（£38,700）且岗位不在短缺职业列表"
+    note: "需核实是否适用薪资折扣（短缺职业/应届生/博士等），并提供完整工资单佐证，否则有拒签风险。"
+  - id: rf-sw-02
+    condition: "无法提供 CoS 编号或 CoS 信息与 offer 不一致"
+    note: "CoS 是 Skilled Worker 申请的核心材料，缺失或信息矛盾将直接导致拒签，请先与雇主核实。"
+  - id: rf-sw-03
+    condition: "英语成绩过期或等级低于 B1"
+    note: "英语证明过期无效，需重新报考受认可 SELT 考试，避免因材料无效被拒。"
+  - id: rf-sw-04
+    condition: "资金证明不足 28 天或余额不达标"
+    note: "除非雇主担保维持费，否则连续 28 天余额不足 £1,270 会被视为资金不满足要求，请提前规划存款。"

@@ -1,0 +1,157 @@
+# 标准访客签证（Standard Visitor）知识包 —— 旗舰示例，校验项最完整。
+schema_version: 1
+id: standard_visitor
+name: 标准访客签证（Standard Visitor）
+version: 1.0.0
+last_reviewed: 2025-08-01
+review_status: reviewed
+changelog:
+  - version: 1.0.0
+    date: 2025-08-01
+    change: 初始化标准访客签证知识包
+    author: knowledge-team
+
+summary: |
+  标准访客签证适用于以旅游、探亲访友、商务、短期医疗等目的赴英，
+  停留一般不超过 6 个月。核心申请材料围绕「你是谁、为什么去、如何负担行程、
+  是否会按时离境」四个问题展开。
+
+profile_fields:
+  - id: purpose
+    ask: "您去英国的主要目的是什么？"
+    options: [旅游, 探亲访友, 商务, 短期医疗, 其他]
+  - id: duration
+    ask: "计划在英国停留多久？"
+  - id: travel_dates
+    ask: "计划出行日期是？"
+  - id: employment_status
+    ask: "您目前的职业/身份状态是？"
+    options: [在职员工, 自雇/个体经营, 学生, 退休, 无业/其他]
+  - id: employer
+    ask: "您在哪家公司/机构工作（或就读哪所学校）？"
+  - id: monthly_income
+    ask: "您的月收入大约是多少？"
+  - id: first_time
+    ask: "这是您第一次申请英国签证吗？"
+    options: [是, 否]
+
+eligibility:
+  - id: el-01
+    question: "计划停留时长"
+    accept: "不超过 6 个月"
+    fail_hint: "停留超过 6 个月需要申请其他签证类型（如长期访客或学生签证）。"
+  - id: el-02
+    question: "访问目的"
+    accept: "目的属于旅游、探亲、商务、短期医疗等允许范围"
+    fail_hint: "如目的为工作或长期学习，需申请对应工作/学生签证。"
+  - id: el-03
+    question: "离境意愿"
+    accept: "有明确计划在签证到期前离开英国"
+    fail_hint: "签证官会评估您与祖国的联系，请准备在职/在读/家庭等约束力证明。"
+
+required_documents:
+  - id: doc-passport
+    name: 有效护照
+    type: passport
+    required: true
+    notes: "护照需在整个停留期间有效；如有旧护照（含过往签证记录）建议一并提供。"
+    checks:
+      - id: chk-pass-01
+        label: 有效期覆盖停留期
+        ask: "护照有效期是否覆盖计划停留的结束日期？"
+        fail_hint: "建议先申请新护照或更新护照后再递交签证申请。"
+
+  - id: doc-finance
+    name: 资金证明（银行流水）
+    type: bank_statement
+    required: true
+    notes: "用于证明您有足够资金负担行程，且会在签证到期前离境。"
+    checks:
+      - id: chk-fin-01
+        label: 近 31 天内出具
+        ask: "银行流水是否在递交申请前 31 天内开具？"
+        fail_hint: "请到银行打印最近 3-6 个月的流水，确保出具日期在申请前 31 天内。"
+      - id: chk-fin-02
+        label: 余额覆盖行程
+        ask: "账户余额是否足以覆盖往返机票、住宿与日常开销？"
+        fail_hint: "请补充定期存款、理财证明或担保人资金说明。"
+      - id: chk-fin-03
+        label: 收入稳定
+        ask: "流水是否体现稳定的工资入账，而非临期大额转入？"
+        fail_hint: "临期大额转入容易被质疑，建议提供 6 个月以上的稳定流水。"
+
+  - id: doc-employment
+    name: 在职/在读证明
+    type: proof_of_status
+    required: true
+    notes: "证明您有稳定的工作或学业，增强按时离境的约束力。"
+    checks:
+      - id: chk-emp-01
+        label: 在职证明内容
+        ask: "在职证明是否包含职位、入职时间、薪资、准假信息与公司联系方式？"
+        fail_hint: "请让 HR 出具抬头纸打印的在职证明，注明准假期限。"
+      - id: chk-emp-02
+        label: 工资流水对应
+        ask: "工资流水是否与在职证明的薪资水平相符？"
+        fail_hint: "如不符，请准备薪资说明或补充税单。"
+
+  - id: doc-itinerary
+    name: 行程计划
+    type: itinerary
+    required: true
+    notes: "含往返机票预订与酒店/住宿预订；若住亲友家可提供邀请说明。"
+    checks:
+      - id: chk-itn-01
+        label: 行程完整
+        ask: "是否已有完整的行程计划（往返日期 + 住宿安排）？"
+        fail_hint: "可先提供机票与酒店预订记录（无需付款凭证）。"
+
+  - id: doc-invitation
+    name: 邀请函/担保（如适用）
+    type: invitation
+    required: false
+    notes: "若探亲访友，提供邀请人的邀请函及其在英身份证明。"
+    checks:
+      - id: chk-inv-01
+        label: 邀请函要素
+        ask: "邀请函是否包含邀请人信息、与您的关系、邀请目的与时间？"
+        fail_hint: "请邀请人补充完整信息并签名。"
+      - id: chk-inv-02
+        label: 邀请人在英身份
+        ask: "邀请人在英国的身份证明（如 BRP、签证页）是否可提供？"
+        fail_hint: "请邀请人提供其在英合法身份的扫描件。"
+
+  - id: doc-other-assets
+    name: 资产与约束力证明（可选）
+    type: asset_proof
+    required: false
+    notes: "房产、车产、家庭关系等，增强按时离境的可信度。"
+    checks: []
+
+faq:
+  - q: "出签需要多久？"
+    a: "标准访客签证通常在 3 周内出结果，也可选择付费加急服务（5 个工作日 / 1 个工作日）。"
+    keywords: [出签, 时间, 多久, processing, 加急]
+  - q: "需要面签或录指纹吗？"
+    a: "需要。递交材料后需预约签证中心采集生物信息（指纹 + 照片），部分情况可能被要求面试。"
+    keywords: [指纹, 面签, 生物, 签证中心, 面试]
+  - q: "签证费多少？"
+    a: "标准访客签证（6 个月）签证费约为 127 英镑（以官网最新为准），加急服务需额外付费。"
+    keywords: [费用, 多少钱, 签证费, fee, cost]
+  - q: "材料需要翻译吗？"
+    a: "非英文材料需附正规翻译件（含译者姓名、联系方式与声明），否则可能被拒。"
+    keywords: [翻译, 英文, translation]
+  - q: "拒签了可以再申请吗？"
+    a: "可以再申请，但强烈建议先分析拒签原因并补齐材料，盲目重递可能再次被拒且影响记录。"
+    keywords: [拒签, 再申请, refused, 重新]
+
+risk_flags:
+  - id: rf-01
+    condition: "首次申请且无发达国出境记录"
+    note: "建议提供更多资产证明与在职约束力材料，增强按时离境的可信度。"
+  - id: rf-02
+    condition: "流水出现临期大额入账"
+    note: "需准备资金来源说明，避免被质疑为临时借资。"
+  - id: rf-03
+    condition: "停留时间接近 6 个月上限"
+    note: "长时间停留风险较高，建议缩短行程或准备更充分的资金与约束力证明。"

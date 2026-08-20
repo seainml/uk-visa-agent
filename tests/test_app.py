@@ -1,0 +1,90 @@
+"""FastAPI 服务测试：healthz、JSON API 对话、case 查询。"""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from ukvisa_agent.app import create_app
+
+
+@pytest.fixture()
+def client(tmp_path):
+    db = str(tmp_path / "sessions.db")
+    return TestClient(create_app(provider="stub", db_path=db))
+
+
+def test_healthz(client):
+    resp = client.get("/healthz")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
+
+
+def test_api_message_flow(client):
+    resp = client.post("/api/messages", json={"contact_id": "api-user", "text": "我想去英国旅游两周"})
+    assert resp.status_code == 200
+    replies = resp.json()["replies"]
+    assert any("目的" in r for r in replies)
+
+    resp = client.get("/api/cases/api-user")
+    case = resp.json()["case"]
+    assert case["visa_category"] == "standard_visitor"
+    assert case["stage"] == "profile"
+
+
+def test_api_multi_turn(client):
+    client.post("/api/messages", json={"contact_id": "u2", "text": "我想去英国旅游两周"})
+    replies = client.post("/api/messages", json={"contact_id": "u2", "text": "旅游观光"}).json()["replies"]
+    assert any("停留" in r for r in replies)
+
+
+def test_webhook_verify_rejects_bad_token(tmp_path):
+    app = create_app(provider="stub", db_path=str(tmp_path / "s.db"))
+    client = TestClient(app)
+    params = {"hub_mode": "subscribe", "hub_token": "wrong", "hub_challenge": "123"}
+    resp = client.get("/webhook/whatsapp", params=params)
+    assert resp.status_code == 403
+
+
+def test_webhook_inbound_flow(client):
+    """完整入站路径：Meta payload → parse → 对话处理 → 出站（mock 模式）。"""
+    payload = {
+        "object": "whatsapp_business_account",
+        "entry": [{
+            "id": "wb123",
+            "changes": [{
+                "value": {
+                    "messaging_product": "whatsapp",
+                    "metadata": {"phone_number_id": "pn456"},
+                    "contacts": [{"wa_id": "8613800000000"}],
+                    "messages": [
+                        {"from": "8613800000000", "id": "m1", "type": "text", "text": {"body": "我想去英国旅游两周"}}
+                    ],
+                }
+            }],
+        }],
+    }
+    resp = client.post("/webhook/whatsapp", json=payload)
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ok"
+
+
+def test_webhook_parse_payload():
+    from ukvisa_agent.channel.whatsapp import WhatsAppAdapter
+
+    payload = {
+        "entry": [{
+            "changes": [{
+                "value": {
+                    "messages": [
+                        {"from": "8613800000000", "type": "text", "text": {"body": "你好"}},
+                        {"from": "8613800000000", "type": "image"},  # 非文本忽略
+                    ]
+                }
+            }]
+        }]
+    }
+    msgs = WhatsAppAdapter.parse_webhook(payload)
+    assert len(msgs) == 1
+    assert msgs[0].contact_id == "8613800000000"
+    assert msgs[0].text == "你好"

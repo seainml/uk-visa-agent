@@ -1,0 +1,8 @@
+# 知识包索引。新增签证类别 = 在此注册一个 YAML 文件。
+schema_version: 1
+common_rules: document_rules.yaml
+categories:
+  standard_visitor: standard_visitor.yaml
+  skilled_worker: skilled_worker.yaml
+  student_visa: student_visa.yaml
+  spouse_visa: spouse_visa.yaml

@@ -1,0 +1,377 @@
+"""StubProvider —— 确定性对话策略（无 API key 时的全链路实现）。
+
+它不是"假数据"，而是一套明确编码的顾问对话策略：
+- 状态变更走与真实 LLM 完全相同的工具实现（tools.execute_tool），保证行为一致；
+- 基于 case 状态机 + 知识包驱动决策：建档 → 筛查 → 材料收集/校验 → 汇总 → 交付；
+- 意图识别用关键词启发式，规则与话术全部来自知识包。
+
+与 OpenAIProvider 的差异：stub 在单次 generate 内完成「状态变更 + 回复生成」，
+而 OpenAI 走 AgentCore 的 agentic loop（多轮工具往返）。两者最终状态语义一致。
+
+用途：CI 测试、评测、本地演示、无 key 环境。
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from ..agent.tools import execute_tool
+from ..knowledge.loader import KnowledgeBase
+from ..llm.base import LLMResult, ToolCall
+from ..models import Case, DocStatus, Stage
+
+# ---------- 意图启发式 ----------
+
+CATEGORY_KEYWORDS: dict[str, list[str]] = {
+    "standard_visitor": ["旅游", "访客", "探亲", "度假", "standard", "visitor"],
+    "skilled_worker": ["工作", "工签", "雇主", "offer", "sponsor", "工作签证"],
+    "student_visa": ["学生", "留学", "读书", "硕士", "本科", "研究生", "cas", "学校", "study", "课程", "读"],
+    "spouse_visa": ["配偶", "伴侣", "结婚", "老婆", "老公", "丈夫", "妻子", "husband", "wife", "spouse"],
+}
+
+YES_WORDS = (
+    "是", "有", "好的", "好", "可以", "没问题", "对", "嗯", "提供",
+    "ok", "okay", "yes", "确认", "已", "办了", "符合",
+)
+NO_WORDS = ("没有", "不是", "否", "不行", "不能", "还没", "暂无", "不", "no", "未", "没", "不符合")
+GAP_WORDS = ("缺", "还差", "清单", "进度", "还缺", "报告", "材料都", "齐了", "齐吗")
+FAKE_ASK_WORDS = ("？", "吗", "多少", "多久", "怎么", "能", "需要", "费用", "可以吗", "如何", "啥")
+
+
+def _tokenize(text: str) -> set[str]:
+    return set(re.findall(r"[\w\u4e00-\u9fff]+", text.lower()))
+
+
+class StubProvider:
+    def __init__(self, knowledge: KnowledgeBase, case: Case):
+        self.kb = knowledge
+        self.case = case
+        self._tool_seq = 0
+
+    # ---- LLMProvider 协议 ----
+    def generate(
+        self,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+    ) -> LLMResult:
+        user_text = ""
+        for m in reversed(messages):
+            if m.get("role") == "user":
+                user_text = m.get("text") or m.get("content") or ""
+                break
+        return LLMResult(text=self._decide(user_text), tool_calls=None)
+
+    # ---- 工具执行（复用与真实 LLM 相同的工具实现） ----
+    def _exec(self, name: str, args: dict[str, Any]) -> str:
+        self._tool_seq += 1
+        return execute_tool(self.case, self.kb, ToolCall(id=f"stub-{self._tool_seq}", name=name, arguments=args))
+
+    # ---- 决策主逻辑 ----
+    def _decide(self, text: str) -> str:
+        case = self.case
+        t = (text or "").strip()
+
+        if not t:
+            return "您好，我是英国签证顾问。请问您想申请哪种签证？"
+
+        # 1) 问候/寒暄
+        if t in ("你好", "您好", "hi", "hello", "在吗", "哈喽", "hey"):
+            return (
+                "您好！我是英国签证顾问，可以帮您准备签证申请材料。"
+                "请问您计划申请哪种签证：旅游（标准访客）、工作、留学还是配偶签证？"
+            )
+
+        # 2) FAQ / 流程问题（任何时候可回答，不推进流程）
+        faq_hits = self.kb.search_faq(t, case.visa_category, top_k=1)
+        if faq_hits and self._looks_like_question(t):
+            return faq_hits[0].a
+
+        # 3) 状态/缺口查询
+        if any(w in t for w in GAP_WORDS):
+            return self._status_summary()
+
+        # 4) 未选择类别
+        if not case.visa_category:
+            cat = self._detect_category(t)
+            if cat:
+                self._exec("select_category", {"category_id": cat})
+                pkg = self.kb.get(cat)
+                first = pkg.profile_fields[0]
+                case.pending = {"action": "ask_profile", "field": first.id}
+                return f"好的，为您办理{pkg.name}。首先了解一下基本情况：{first.ask}"
+            return "请问您想申请哪种签证？旅游（标准访客）、工作、留学还是配偶签证？"
+
+        # 5) 阶段驱动
+        stage = case.stage
+        if stage == Stage.PROFILE:
+            return self._on_profile(t)
+        if stage == Stage.SCREENING:
+            return self._on_screening(t)
+        if stage == Stage.DOCUMENTS:
+            return self._on_documents(t)
+        if stage == Stage.REVIEW:
+            return self._on_review(t)
+        if stage == Stage.DELIVERED:
+            return f"您的申请就绪报告已生成：{case.report_path}。还有其他签证问题可以随时问我。"
+
+        # NEW：有类别但 stage 未推进（防御）
+        pkg = self.kb.get(case.visa_category)
+        first = pkg.profile_fields[0]
+        case.pending = {"action": "ask_profile", "field": first.id}
+        return first.ask
+
+    # ---- 各阶段处理 ----
+    def _on_profile(self, t: str) -> str:
+        case = self.case
+        pkg = self.kb.get(case.visa_category)
+        pending = case.pending
+
+        if not pending or pending.get("action") != "ask_profile":
+            field = self._first_unfilled(pkg)
+            if field is None:
+                return self._to_screening()
+            case.pending = {"action": "ask_profile", "field": field.id}
+            return field.ask
+
+        field_id = pending["field"]
+        self._exec("update_profile", {"field": field_id, "value": t})
+        next_field = self._first_unfilled(pkg, skip=field_id)
+        if next_field is None:
+            case.pending = None
+            return self._to_screening()
+        case.pending = {"action": "ask_profile", "field": next_field.id}
+        return next_field.ask
+
+    def _to_screening(self) -> str:
+        case = self.case
+        pkg = self.kb.get(case.visa_category)
+        self._exec("set_stage", {"stage": "screening"})
+        if pkg.eligibility:
+            first = pkg.eligibility[0]
+            case.pending = {"action": "ask_eligibility", "rule_id": first.id}
+            return f"基本情况已记录。接下来做几个资格确认：{first.question}？{first.accept}，您符合吗？"
+        return self._to_documents()
+
+    def _on_screening(self, t: str) -> str:
+        case = self.case
+        pkg = self.kb.get(case.visa_category)
+        pending = case.pending
+
+        if not pending or pending.get("action") != "ask_eligibility":
+            rule = self._first_unanswered_eligibility()
+            if rule is None:
+                return self._to_documents()
+            case.pending = {"action": "ask_eligibility", "rule_id": rule.id}
+            return f"{rule.question}？{rule.accept}，您符合吗？"
+
+        rule_id = pending["rule_id"]
+        rule = next((r for r in pkg.eligibility if r.id == rule_id), None)
+        passed = self._yes_no(t, default=True)
+        self._exec("set_eligibility", {"rule_id": rule_id, "passed": passed})
+        reply = "好的，已记录。"
+        if not passed and rule:
+            reply += f" ⚠️ {rule.fail_hint}"
+            self._maybe_risk(rule_id)
+
+        next_rule = self._first_unanswered_eligibility(rule_id)
+        if next_rule is None:
+            case.pending = None
+            return self._to_documents()
+        case.pending = {"action": "ask_eligibility", "rule_id": next_rule.id}
+        return reply + f" {next_rule.question}？{next_rule.accept}，您符合吗？"
+
+    def _to_documents(self) -> str:
+        self._exec("set_stage", {"stage": "documents"})
+        return self._ask_next_document()
+
+    def _on_documents(self, t: str) -> str:
+        case = self.case
+        pkg = self.kb.get(case.visa_category)
+        pending = case.pending or {}
+
+        # 客户主动补充可选材料（如邀请函）
+        opt = self._match_optional_doc(t)
+        if opt and not pending:
+            case.ensure_document(self._doc_item(opt))
+            case.pending = {"action": "ask_doc", "doc_id": opt.id}
+            return f"好的，收到。请提供：{opt.name}。{opt.notes}"
+
+        if pending.get("action") == "ask_doc":
+            doc_id = pending["doc_id"]
+            doc = pkg.doc_by_id(doc_id)
+            if doc is None:
+                return self._ask_next_document()
+            if self._is_yes(t):
+                self._exec("update_document", {"doc_id": doc_id, "status": "collected"})
+                checks = self.kb.merged_checks(case.visa_category, doc_id)
+                if not checks:
+                    self._exec("update_document", {"doc_id": doc_id, "status": "validated"})
+                    case.pending = None
+                    return self._after_doc_done(note=f"好的，{doc.name}已确认。")
+                first = checks[0]
+                case.pending = {"action": "ask_check", "doc_id": doc_id, "check_id": first.id}
+                return f"好的，已登记{doc.name}。请您确认：{first.ask}"
+            if self._is_no(t):
+                item = case.get_document(doc_id)
+                if item:
+                    item.notes = "客户表示暂时无法提供"
+                case.pending = None
+                return self._after_doc_done(note=f"好的，{doc.name}先记下，稍后再补。")
+            return f"请问 {doc.name} 您现在可以提供吗？（回复“有/可以提供”或“没有/暂无”）"
+
+        if pending.get("action") == "ask_check":
+            doc_id, check_id = pending["doc_id"], pending["check_id"]
+            doc = pkg.doc_by_id(doc_id)
+            checks = self.kb.merged_checks(case.visa_category, doc_id)
+            check = next((c for c in checks if c.id == check_id), None)
+            passed = self._yes_no(t, default=True)
+            self._exec("record_check", {"doc_id": doc_id, "check_id": check_id, "passed": passed})
+
+            if not passed:
+                self._exec("update_document", {"doc_id": doc_id, "status": "invalid"})
+                case.pending = {"action": "ask_doc", "doc_id": doc_id}
+                hint = check.fail_hint if check else "请按指引重新准备这份材料。"
+                return f"这个需要注意：{hint} 请重新准备后告诉我，我们再核对一次。"
+
+            idx = next(i for i, c in enumerate(checks) if c.id == check_id)
+            if idx + 1 < len(checks):
+                nxt = checks[idx + 1]
+                case.pending = {"action": "ask_check", "doc_id": doc_id, "check_id": nxt.id}
+                return f"好的。下一条：{nxt.ask}"
+            self._exec("update_document", {"doc_id": doc_id, "status": "validated"})
+            case.pending = None
+            return self._after_doc_done(note=f"好的，{doc.name}校验通过。")
+
+        # 无 pending：问下一份材料
+        return self._ask_next_document()
+
+    def _after_doc_done(self, note: str = "") -> str:
+        case = self.case
+        required = [d for d in case.documents.values() if d.required]
+        if required and all(d.status == DocStatus.VALIDATED for d in required):
+            case.pending = None
+            self._exec("set_stage", {"stage": "review"})
+            return note + "太棒了！所有必填材料都已校验通过。我为您汇总确认一下，没问题的话就为您生成申请就绪报告。"
+        next_doc = self._next_required_doc()
+        if next_doc is not None:
+            case.pending = {"action": "ask_doc", "doc_id": next_doc.doc_id}
+            return note + f"接下来需要：{next_doc.name}。{next_doc.notes or '请问您有这份材料吗？'}"
+        # 所有已问过但仍未 validated → 进入 review 汇总缺口
+        case.pending = None
+        self._exec("set_stage", {"stage": "review"})
+        return note + "材料收集暂告一段落。我为您汇总当前进度和缺口。"
+
+    def _ask_next_document(self) -> str:
+        case = self.case
+        next_doc = self._next_required_doc()
+        if next_doc is None:
+            case.pending = None
+            self._exec("set_stage", {"stage": "review"})
+            return "材料已全部处理完毕。我为您汇总确认。"
+        case.pending = {"action": "ask_doc", "doc_id": next_doc.doc_id}
+        return f"接下来需要准备：{next_doc.name}。{next_doc.notes or ''}请问您有这份材料吗？"
+
+    def _on_review(self, t: str) -> str:
+        case = self.case
+        required = [d for d in case.documents.values() if d.required]
+        gaps = [d for d in required if d.status != DocStatus.VALIDATED]
+
+        if self._is_yes(t):
+            if gaps:
+                self._exec("set_stage", {"stage": "documents"})
+                return self._ask_next_document()
+            self._exec("finish_report", {})
+            return "好的，正在为您生成申请就绪报告……"
+
+        if any(w in t for w in GAP_WORDS):
+            return self._status_summary()
+
+        return "请确认以上材料是否无误？回复“确认”我将为您生成最终报告；如有需要补充或调整的材料，请直接告诉我。"
+
+    # ---- 辅助 ----
+    def _first_unfilled(self, pkg, skip: str | None = None):
+        for f in pkg.profile_fields:
+            if f.id == skip:
+                continue
+            if f.id not in self.case.profile:
+                return f
+        return None
+
+    def _first_unanswered_eligibility(self, skip: str | None = None):
+        pkg = self.kb.get(self.case.visa_category)
+        for r in pkg.eligibility:
+            if r.id == skip:
+                continue
+            if r.id not in self.case.eligibility:
+                return r
+        return None
+
+    def _next_required_doc(self):
+        case = self.case
+        for d in case.documents.values():
+            if d.required and d.status != DocStatus.VALIDATED:
+                return d
+        return None
+
+    def _doc_item(self, doc):
+        from ..models import DocumentItem
+
+        return DocumentItem(doc_id=doc.id, name=doc.name, required=doc.required)
+
+    def _match_optional_doc(self, t: str):
+        """匹配可选材料关键词（如邀请函）。"""
+        pkg = self.kb.get(self.case.visa_category)
+        for doc in pkg.required_documents:
+            if doc.required or doc.id in self.case.documents:
+                continue
+            if doc.id in t or doc.name[:2] in t:
+                return doc
+        return None
+
+    def _maybe_risk(self, rule_id: str) -> None:
+        if rule_id and rule_id not in self.case.risks:
+            self.case.risks.append(f"eligibility:{rule_id}")
+
+    def _status_summary(self) -> str:
+        case = self.case
+        lines = ["📋 当前材料进度："]
+        for d in case.documents.values():
+            mark = {"validated": "✅", "collected": "📥", "invalid": "⚠️", "pending": "⬜"}.get(d.status.value, "⬜")
+            lines.append(f"{mark} {d.name}（{d.status.value}）")
+        gaps = [d for d in case.documents.values() if d.status != DocStatus.VALIDATED and d.required]
+        if gaps:
+            lines.append(f"\n还缺 {len(gaps)} 份必填材料：{'、'.join(d.name for d in gaps)}")
+        else:
+            lines.append("\n所有必填材料已就绪！")
+        if case.risks:
+            lines.append("\n⚠️ 风险提示：")
+            lines.extend(f"- {r}" for r in case.risks)
+        return "\n".join(lines)
+
+    # ---- 文本分类 ----
+    def _detect_category(self, t: str) -> str | None:
+        low = t.lower()
+        best, best_score = None, 0
+        for cat, kws in CATEGORY_KEYWORDS.items():
+            score = sum(1 for k in kws if k in low)
+            if score > best_score:
+                best, best_score = cat, score
+        return best if best_score > 0 else None
+
+    def _looks_like_question(self, t: str) -> bool:
+        return any(w in t for w in FAKE_ASK_WORDS) or t.endswith("?")
+
+    def _is_yes(self, t: str) -> bool:
+        return any(w in t for w in YES_WORDS) and not self._is_no(t)
+
+    def _is_no(self, t: str) -> bool:
+        return any(w in t for w in NO_WORDS)
+
+    def _yes_no(self, t: str, default: bool = True) -> bool:
+        if self._is_no(t):
+            return False
+        if self._is_yes(t):
+            return True
+        return default

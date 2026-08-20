@@ -1,0 +1,42 @@
+# 标准访客签证 — 对话中穿插 FAQ 与进度查询，不影响主流程
+id: standard_visitor_faq_status
+category: standard_visitor
+description: "客户先问出签时间（FAQ），材料中途查询缺口（status），最后正常交付"
+script:
+  - user: "出签要多久？"
+    expect:
+      contains: ["3 周内"]
+  - user: "我想去英国旅游两周"
+  - user: "旅游"
+  - user: "两周"
+  - user: "下个月"
+  - user: "在职员工"
+  - user: "科技公司"
+  - user: "两万"
+  - user: "第一次"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "有"
+  - user: "是"
+  - user: "还缺什么材料？"
+    expect:
+      contains: ["资金证明", "在职"]
+  - user: "有"
+  - user: "是"
+  - user: "够"
+  - user: "是"
+  - user: "有"
+  - user: "有"
+  - user: "相符"
+  - user: "有"
+  - user: "有"
+  - user: "确认"
+final_expect:
+  stage: delivered
+  documents:
+    doc-passport: validated
+    doc-finance: validated
+    doc-employment: validated
+    doc-itinerary: validated
+  report_contains: ["材料清单", "校验通过"]

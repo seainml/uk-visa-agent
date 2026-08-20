@@ -1,0 +1,87 @@
+# 标准访客签证 — 全流程 happy path
+id: standard_visitor_happy
+category: standard_visitor
+description: "旅游客户完整走完建档→筛查→材料→交付，所有必填材料校验通过"
+script:
+  - user: "你好，我想申请去英国旅游两周"
+    expect:
+      contains: ["英国", "签证"]
+  - user: "旅游观光"
+    expect:
+      contains: ["停留多久"]
+  - user: "两周"
+    expect:
+      contains: ["出行日期"]
+  - user: "下个月10号到24号"
+    expect:
+      contains: ["职业"]
+  - user: "在职员工"
+    expect:
+      contains: ["公司"]
+  - user: "我在一家科技公司做工程师"
+    expect:
+      contains: ["月收入"]
+  - user: "月收入两万左右"
+    expect:
+      contains: ["第一次"]
+  - user: "第一次申请"
+    expect:
+      contains: ["资格", "符合"]
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+    expect:
+      contains: ["护照"]
+  - user: "有"
+    expect:
+      contains: ["护照有效期"]
+  - user: "是"
+    expect:
+      contains: ["资金证明"]
+  - user: "有"
+    expect:
+      contains: ["31 天"]
+  - user: "是"
+    expect:
+      contains: ["余额"]
+  - user: "足够"
+    expect:
+      contains: ["稳定"]
+  - user: "是"
+    expect:
+      contains: ["在职"]
+  - user: "有"
+    expect:
+      contains: ["在职证明是否包含"]
+  - user: "有，HR开好了"
+    expect:
+      contains: ["工资流水"]
+  - user: "相符"
+    expect:
+      contains: ["行程计划"]
+  - user: "有"
+    expect:
+      contains: ["行程计划"]
+  - user: "有"
+    expect:
+      contains: ["汇总"]
+  - user: "确认"
+    expect:
+      contains: ["报告"]
+final_expect:
+  stage: delivered
+  documents:
+    doc-passport: validated
+    doc-finance: validated
+    doc-employment: validated
+    doc-itinerary: validated
+  checks:
+    chk-fin-01: true
+    chk-fin-02: true
+    chk-fin-03: true
+  profile:
+    purpose: 旅游观光
+    duration: 两周
+    first_time: 第一次申请
+  report_contains: ["材料清单", "校验通过", "无缺口"]
+  report_not_contains: ["配偶"]

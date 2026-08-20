@@ -1,0 +1,49 @@
+# 跨类别通用文档规则。类别包通过 required_documents[].refs 引用（格式: document_rules#<rule-id>）。
+schema_version: 1
+id: document_rules
+name: 通用文档规则
+version: 1.0.0
+last_reviewed: 2025-08-01
+review_status: reviewed
+changelog:
+  - version: 1.0.0
+    date: 2025-08-01
+    change: 初始化通用文档规则
+    author: knowledge-team
+
+# 通用规则以「文档 + 校验项」形式组织，便于复用。
+required_documents:
+  - id: rule-translation
+    name: 翻译要求
+    required: true
+    checks:
+      - id: chk-tr-01
+        label: 非英文材料翻译
+        ask: "非英文材料是否附有正规翻译件（含译者姓名、联系方式与声明）？"
+        fail_hint: "请提供正规翻译公司出具的翻译件，并附译者声明。"
+      - id: chk-tr-02
+        label: 翻译准确性
+        ask: "翻译件内容是否与原件一致、无涂改？"
+        fail_hint: "请核对翻译件与原件，涂改或不一致的翻译件需重新出具。"
+
+  - id: rule-format
+    name: 文件格式要求
+    required: true
+    checks:
+      - id: chk-fmt-01
+        label: 文件格式
+        ask: "材料是否以 PDF 或 JPG 格式保存，单文件不超过 5MB？"
+        fail_hint: "请将文件转为 PDF 或 JPG 并压缩到 5MB 以内再上传。"
+      - id: chk-fmt-02
+        label: 清晰可读
+        ask: "扫描件是否清晰、完整、无遮挡？"
+        fail_hint: "请重新扫描，确保每页内容清晰完整。"
+
+  - id: rule-authenticity
+    name: 材料真实性
+    required: true
+    checks:
+      - id: chk-auth-01
+        label: 真实性声明
+        ask: "您确认提供的所有材料真实有效，无伪造或夸大？"
+        fail_hint: "重要提示：提供虚假材料将导致拒签，并可能影响后续所有英国签证申请。"

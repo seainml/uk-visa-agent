@@ -1,0 +1,66 @@
+# 学生签证 — 全流程 happy path（验证多类别复用同一引擎）
+id: student_visa_happy
+category: student_visa
+description: "硕士申请客户完整走完流程，含 CAS、资金 28 天、TB 等学生特有材料"
+script:
+  - user: "我想申请去英国读硕士"
+    expect:
+      contains: ["院校"]
+  - user: "伦敦大学学院"
+  - user: "已获得"
+  - user: "硕士"
+  - user: "学费加住宿一年大概四万英镑"
+  - user: "存了四十五万人民币，存了三个月"
+  - user: "雅思 6.5"
+  - user: "无签证，第一次申请"
+    expect:
+      contains: ["资格"]
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+    expect:
+      contains: ["护照"]
+  - user: "有"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["CAS"]
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["28 天"]
+  - user: "是"
+  - user: "够"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+    expect:
+      contains: ["肺结核"]
+  - user: "是"
+  - user: "是"
+  - user: "确认"
+    expect:
+      contains: ["报告"]
+final_expect:
+  stage: delivered
+  documents:
+    doc-st-passport: validated
+    doc-st-cas: validated
+    doc-st-funds: validated
+    doc-st-english: validated
+    doc-st-academic: validated
+    doc-st-tb: validated
+  checks:
+    chk-st-05: true
+    chk-st-12: true
+  report_contains: ["材料清单", "校验通过", "肺结核"]
+  report_not_contains: ["配偶"]

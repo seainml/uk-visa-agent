@@ -47,13 +47,20 @@ final_expect:                           # 终态硬断言（核心）
 ## 4. 运行方式
 
 ```bash
-# 全量跑（默认 StubProvider，无 key 可跑）
-uv run ukva-eval --dataset data/eval --provider stub
-# 用真实 LLM 跑
-OPENAI_API_KEY=sk-... uv run ukva-eval --dataset data/eval --provider openai
-# 单用例
-uv run ukva-eval --case standard_visitor_finance_gap
+# 全量跑（stub 确定性模式，无 key 可跑）
+uv run ukva-eval --provider stub
+# 用真实 LLM 跑（脚本化 + 结果导向断言）
+uv run ukva-eval --config config.yaml
+# LLM 交互模式（LLM 模拟客户，agent-to-agent）：用例带 persona 字段时自动启用
+uv run ukva-eval --case standard_visitor_happy --config config.yaml
+# 单用例（stub）
+uv run ukva-eval --case standard_visitor_finance_gap --provider stub
 ```
+
+说明：
+- `persona`（数据集可选字段）：LLM 模拟客户的背景画像，用于 agent-to-agent 评测；
+- `human_handoff`（终态断言）：校验客户是否被转人工（`standard_visitor_human_handoff` 用例）；
+- DeepSeek 实测结论与限制见 [llm-testing.md](llm-testing.md)。
 
 输出：`output/eval/<run_id>/` 下每个用例的对话回放 + 断言明细 + 指标汇总（JSON + Markdown）。
 

@@ -45,11 +45,22 @@ class AgentCore:
         ]
         replies: list[str] = []
         provider = self.provider_factory(case)
+        # 工具循环保护：同一工具+参数在本轮连续重复 ≥3 次 → 强制出文本，防止 LLM 卡死在工具调用
+        last_call: tuple | None = None
+        repeat_count = 0
 
         for _ in range(self.max_iterations):
             result = provider.generate(system, messages, self._tools)
             executed = False
             if result.tool_calls:
+                call_key = tuple(sorted((tc.name, str(sorted(tc.arguments.items()))) for tc in result.tool_calls))
+                if call_key == last_call:
+                    repeat_count += 1
+                else:
+                    last_call, repeat_count = call_key, 0
+                if repeat_count >= 3:
+                    replies.append("我这边遇到一点状态同步问题，请稍等，我们继续。")
+                    break
                 # 1) 把 assistant 的 tool_calls 消息写入对话（OpenAI 协议要求）
                 messages.append(
                     {

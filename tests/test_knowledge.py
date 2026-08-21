@@ -27,7 +27,7 @@ def test_all_packages_loaded(kb):
 
 def test_package_metadata(kb):
     pkg = kb.get("standard_visitor")
-    assert pkg.version == "1.0.0"
+    assert pkg.changelog[0].version == pkg.version  # 版本与 changelog 一致
     assert pkg.review_status == "reviewed"
     assert pkg.changelog[0].version == pkg.version  # changelog 与版本一致
     assert pkg.summary

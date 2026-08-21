@@ -265,3 +265,28 @@ def test_refusal_twice_enters_review_with_gaps(manager):
 
     report = pathlib.Path(case.report_path).read_text(encoding="utf-8")
     assert "有效护照" in report and "暂缺" in report or "缺口" in report
+
+
+# ---------- 专家介入（human handoff） ----------
+
+def test_human_handoff_request(manager):
+    """客户要求转人工 → case.human_handoff=True，回复告知转接。"""
+    _say(manager, "你好，我想申请去英国旅游两周")
+    reply = _say(manager, "我想转人工，找个真人顾问")
+    assert "人工顾问" in reply
+    case = _case(manager)
+    assert case.human_handoff is True
+
+
+def test_human_handoff_mid_documents(manager):
+    """材料收集阶段中途转人工，进度保留且标记待人工跟进。"""
+    turns = ["去英国旅游", "旅游", "两周", "下个月", "在职", "公司", "两万", "第一次",
+             "符合", "符合", "符合", "有"]
+    for t in turns:
+        _say(manager, t)
+    case = _case(manager)
+    assert case.stage == Stage.DOCUMENTS
+    _say(manager, "人工介入")
+    case = _case(manager)
+    assert case.human_handoff is True
+    assert case.visa_category == "standard_visitor"  # 进度保留

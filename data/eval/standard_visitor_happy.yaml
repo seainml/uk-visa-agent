@@ -2,6 +2,22 @@
 id: standard_visitor_happy
 category: standard_visitor
 description: "旅游客户完整走完建档→筛查→材料→交付，所有必填材料校验通过"
+persona:
+  name: "张伟"
+  purpose: "旅游观光"
+  duration: "两周"
+  travel_dates: "下个月10号到24号"
+  employment_status: "在职员工"
+  employer: "在某科技公司做工程师"
+  monthly_income: "月收入两万左右"
+  first_time: "是，第一次申请英国签证"
+  has_passport: "有，护照有效期覆盖行程"
+  bank_statement: "有，最近31天内开具的银行流水"
+  balance_sufficient: "够，余额足够覆盖行程"
+  income_stable: "是，工资入账稳定"
+  employment_letter: "有，HR开的在职证明"
+  salary_matches: "相符，薪资和流水一致"
+  itinerary: "有，机票酒店都订好了"
 script:
   - user: "你好，我想申请去英国旅游两周"
     expect:

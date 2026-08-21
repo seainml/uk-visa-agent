@@ -21,8 +21,9 @@ from typing import Any
 from fastapi import FastAPI, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from .agent.core import AgentCore, openai_factory, stub_factory
+from .agent.core import AgentCore
 from .channel.whatsapp import SIGNATURE_HEADER, WhatsAppAdapter
+from .config import Config, load_config, make_agent_factory
 from .knowledge.loader import default_knowledge_dir, load_knowledge_base
 from .orchestrator.manager import ConversationManager
 from .orchestrator.store import SessionStore
@@ -40,17 +41,36 @@ def _process_webhook(payload: dict, manager: ConversationManager, whatsapp: What
 
 
 def create_app(
-    provider: str = "stub",
+    provider: str | None = None,
     knowledge_dir: str | None = None,
     db_path: str | None = None,
     api_token: str | None = None,
+    cfg: Config | None = None,
 ) -> FastAPI:
+    """创建 FastAPI 应用。
+
+    优先级：显式参数 > 配置文件（cfg）> 环境变量/默认值。
+    """
+    if cfg is None:
+        cfg = load_config()
+    if provider:
+        cfg.llm.provider = provider  # 显式参数优先于配置文件
+    provider = cfg.llm.provider
+    knowledge_dir = knowledge_dir or (cfg.paths.knowledge or None)
+    db_path = db_path or (cfg.paths.db or None)
+    api_token = api_token if api_token is not None else (cfg.server.api_token or None)
+
     kb = load_knowledge_base(knowledge_dir or default_knowledge_dir())
     store = SessionStore(db_path or os.environ.get("UKVA_DB", "data/sessions.db"))
-    factory = stub_factory(kb) if provider == "stub" else openai_factory()
+    factory = make_agent_factory(cfg, kb)
     manager = ConversationManager(AgentCore(provider_factory=factory, knowledge=kb), store=store)
-    whatsapp = WhatsAppAdapter()
-    api_token = api_token if api_token is not None else os.environ.get("UKVA_API_TOKEN", "")
+    whatsapp = WhatsAppAdapter(
+        token=cfg.whatsapp.token or None,
+        phone_number_id=cfg.whatsapp.phone_number_id or None,
+        verify_token=cfg.whatsapp.verify_token or None,
+        app_secret=cfg.whatsapp.app_secret or None,
+    )
+    api_token = api_token or ""
 
     app = FastAPI(title="UK Visa Agent", version="0.1.0")
     app.state.manager = manager
@@ -110,22 +130,52 @@ def create_app(
         case = manager.get_case(contact_id, channel="api")
         return {"case": case.to_dict() if case else None}
 
+    @app.get("/api/cases/{contact_id}/progress")
+    def api_progress(contact_id: str) -> dict[str, Any]:
+        """办理进度 JSON（分类-阶段-状态）。"""
+        from .deliverable.progress import build_progress
+
+        case = manager.get_case(contact_id, channel="api")
+        if case is None:
+            return {"progress": None}
+        return {"progress": build_progress(case, kb)}
+
+    @app.get("/progress/{contact_id}")
+    def progress_page(contact_id: str) -> Response:
+        """办理进度可视化 HTML 页面。"""
+        from .deliverable.progress import build_progress, render_html
+
+        case = manager.get_case(contact_id, channel="api")
+        if case is None:
+            return Response(content="<h1>未找到该客户的办理记录</h1>", media_type="text/html")
+        return Response(content=render_html(build_progress(case, kb)), media_type="text/html")
+
     return app
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ukva-server", description="UK Visa Agent 服务")
-    parser.add_argument("--host", default="127.0.0.1", help="默认仅本机；对外暴露需显式指定")
-    parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--provider", choices=["stub", "openai"], default="stub")
-    parser.add_argument("--knowledge", default=str(default_knowledge_dir()))
+    parser.add_argument("--config", default=None, help="配置文件路径（优先级最高）")
+    parser.add_argument("--host", default=None, help="覆盖配置文件 server.host")
+    parser.add_argument("--port", type=int, default=None, help="覆盖配置文件 server.port")
+    parser.add_argument("--provider", choices=["stub", "openai", "deepseek"], default=None)
+    parser.add_argument("--knowledge", default=None)
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     import uvicorn
 
-    app = create_app(provider=args.provider, knowledge_dir=args.knowledge)
-    uvicorn.run(app, host=args.host, port=args.port)
+    cfg = load_config(args.config)
+    host = args.host or cfg.server.host
+    port = args.port or cfg.server.port
+    if args.provider:
+        cfg.llm.provider = args.provider
+    if args.knowledge:
+        cfg.paths.knowledge = args.knowledge
+
+    app = create_app(cfg=cfg)
+    logger.info("启动 ukva-server: host=%s port=%s provider=%s", host, port, cfg.llm.provider)
+    uvicorn.run(app, host=host, port=port)
     return 0
 
 

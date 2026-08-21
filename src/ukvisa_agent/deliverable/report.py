@@ -59,6 +59,7 @@ class CaseReport:
     gaps: list[Gap]
     risks: list[str]
     stage: str
+    human_handoff: bool = False
 
     def to_markdown(self) -> str:
         lines: list[str] = []
@@ -69,6 +70,8 @@ class CaseReport:
         lines.append(f"- 知识包版本：{self.knowledge_version}")
         lines.append(f"- 生成时间：{time.strftime('%Y-%m-%d %H:%M', time.localtime(self.generated_at))}")
         lines.append(f"- 流程阶段：{self.stage}")
+        if self.human_handoff:
+            lines.append("- 👨‍⚖️ **已转人工顾问跟进**")
         lines.append("")
         lines.append("## 一、客户画像")
         lines.append("")
@@ -247,6 +250,7 @@ def build_report(case: Case, kb: KnowledgeBase) -> CaseReport:
         gaps=gaps,
         risks=list(dict.fromkeys(_human_readable_risks(case, kb) + evaluate_risks(case, kb))),
         stage=case.stage.value,
+        human_handoff=case.human_handoff,
     )
 
 

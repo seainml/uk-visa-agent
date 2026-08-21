@@ -74,6 +74,19 @@ class ChangelogEntry:
 
 
 @dataclass
+class OfficialSource:
+    """知识包引用的官方条款来源（gov.uk 等）。
+
+    review_interval_days 为复审周期：超过该周期审计命令会提示重新核对官网。
+    """
+
+    url: str
+    title: str = ""
+    retrieved_at: str = ""  # 最近核对日期 YYYY-MM-DD
+    review_interval_days: int = 90
+
+
+@dataclass
 class KnowledgePackage:
     """一个签证类别（或通用规则）的知识包。"""
 
@@ -85,6 +98,7 @@ class KnowledgePackage:
     schema_version: int = SCHEMA_VERSION
     summary: str = ""
     changelog: list[ChangelogEntry] = field(default_factory=list)
+    sources: list[OfficialSource] = field(default_factory=list)
     profile_fields: list[ProfileField] = field(default_factory=list)
     eligibility: list[EligibilityRule] = field(default_factory=list)
     required_documents: list[KnowledgeDocument] = field(default_factory=list)
@@ -192,5 +206,15 @@ def parse_package(
 
     for r in raw.get("risk_flags", []):
         pkg.risk_flags.append(RiskFlag(id=str(r["id"]), condition=str(r["condition"]), note=str(r["note"])))
+
+    for s in raw.get("sources", []):
+        pkg.sources.append(
+            OfficialSource(
+                url=str(s["url"]),
+                title=str(s.get("title", "")),
+                retrieved_at=str(s.get("retrieved_at", "")),
+                review_interval_days=int(s.get("review_interval_days", 90)),
+            )
+        )
 
     return pkg

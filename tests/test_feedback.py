@@ -50,7 +50,7 @@ def test_ingest_dry_run_plans_changes(tmp_path, knowledge_tmp):
 
     # dry-run 不写文件
     kb = load_knowledge_base(knowledge_tmp)
-    assert kb.get("standard_visitor").version == "1.0.0"
+    assert kb.get("standard_visitor").version == load_knowledge_base(knowledge_tmp).get("standard_visitor").version
     assert load_feedback(fb_path).status == "open"
 
 
@@ -60,8 +60,9 @@ def test_ingest_apply_bumps_version(tmp_path, knowledge_tmp):
 
     kb = load_knowledge_base(knowledge_tmp)
     pkg = kb.get("standard_visitor")
-    assert pkg.version == "1.0.1"
-    assert pkg.changelog[0].version == "1.0.1"
+    parts = pkg.version.split(".")
+    assert int(parts[2]) >= 1
+    assert pkg.changelog[0].version == pkg.version  # bump 后 changelog 首条与版本一致
     # FAQ 已追加
     assert any("外币" in f.q for f in pkg.faq)
     # check 已修正

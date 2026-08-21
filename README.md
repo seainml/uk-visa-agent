@@ -11,8 +11,11 @@
 - 📄 **申请就绪报告**：逐项材料状态、缺口清单、风险提示、下一步行动（Markdown/HTML）
 - 🧠 **知识工程化**：知识包 YAML + 语义版本 + review 状态 + changelog + 专家反馈回路
 - 🔌 **可替换通道**：WhatsApp（Meta Cloud API）/ CLI / 脚本化通道
-- 🤖 **可替换 LLM**：OpenAI 兼容 Provider + 确定性 Stub Provider（无 API key 也能全链路运行）
-- 🧪 **评测体系**：脚本化对话数据集 + 终态断言 + 指标（材料召回率 / 状态准确率 / 幻觉率等）
+- 🤖 **可替换 LLM**：OpenAI 兼容 Provider + 确定性 Stub Provider（无 API key 也能全链路运行），配置驱动（`config.yaml`）
+- 🏛️ **官方条款参考库**：gov.uk 来源纳入知识包，90 天复审策略 + `audit-official-sources` 审计
+- 👨‍⚖️ **专家介入**：客户可随时转人工顾问（human_handoff），进度保留、报告标注
+- 📊 **进度可视化**：分类-阶段-状态三级结构（CLI / JSON API / HTML 页面）
+- 🧪 **评测体系**：脚本化数据集 + LLM 模拟客户交互评测 + 终态断言（材料召回率 / 状态准确率 / 幻觉率等）
 
 ## 快速开始
 
@@ -23,11 +26,22 @@ uv sync --extra dev
 # 2. 本地交互演示（无需 API key / WhatsApp）
 uv run ukva-cli
 
-# 3. 运行评测
-uv run ukva-eval
+# 3. 运行评测（stub 确定性模式）
+uv run ukva-eval --provider stub
 
-# 4. 启动服务（webhook + JSON API）
+# 4. 使用真实 LLM（DeepSeek 等）：复制 config.example.yaml 为 config.yaml 并填写密钥
+cp config.example.yaml config.yaml   # 填写 llm.api_key 等
+uv run ukva-cli chat --config config.yaml
+
+# 5. 启动服务（webhook + JSON API + 进度可视化页面）
 uv run ukva-server --port 8000
+#   进度 JSON:  GET /api/cases/{contact}/progress
+#   进度页面:   GET /progress/{contact}
+
+# 6. 知识治理
+uv run ukva-cli audit-official-sources   # gov.uk 来源复审审计
+uv run ukva-cli audit-feedback           # 未应用反馈
+uv run ukva-cli progress --case <id>     # 办理进度可视化
 ```
 
 ### 演示对话

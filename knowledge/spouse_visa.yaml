@@ -1,206 +1,267 @@
-# 配偶签证（Spouse/Partner Visa）知识包 —— 适用于英国公民或永居者的配偶/伴侣。
 schema_version: 1
 id: spouse_visa
 name: 配偶签证（Spouse/Partner Visa）
-version: 1.0.0
+version: 1.1.0
 last_reviewed: 2026-08-01
 review_status: reviewed
 changelog:
-  - version: 1.0.0
-    date: 2025-08-01
-    change: 初始化配偶签证知识包
-    author: knowledge-team
+- version: 1.1.0
+  date: '2026-08-21'
+  change: 新增 gov.uk 官方条款来源（纳入参考库与复审策略）
+  author: knowledge-team
+- version: 1.0.0
+  date: 2025-08-01
+  change: 初始化配偶签证知识包
+  author: knowledge-team
+summary: '配偶签证适用于与英国公民或永居者结婚/登记民事伴侣关系或同居满 2 年的申请人。
 
-summary: |
-  配偶签证适用于与英国公民或永居者结婚/登记民事伴侣关系或同居满 2 年的申请人。
   申请核心围绕「关系真实性 + 英语 A1 及以上 + 收入门槛（£29,000/年）+
+
   合适住房」四方面；首签一般 2.5 年，续签后满 5 年可申请永居。
 
+  '
 profile_fields:
-  - id: sp-partner-status
-    ask: "您的配偶/伴侣在英国的身份是？"
-    options: [英国公民, 英国永居, 其他（如难民/庇护等）]
-  - id: sp-relationship-type
-    ask: "您与配偶/伴侣的关系形式是？"
-    options: [已婚（已领证）, 民事伴侣关系, 未婚同居, 其他]
-  - id: sp-relationship-duration
-    ask: "您与配偶/伴侣在一起多久了？"
-    options: [2 年以上, 1-2 年, 1 年以内]
-  - id: sp-english
-    ask: "您的英语水平如何？"
-    options: [A1, A2, B1, B2 及以上, 暂无考试]
-  - id: sp-income
-    ask: "您和配偶的合计年收入（或可用存款）大约是多少？"
-  - id: sp-children
-    ask: "是否有需要随行或已在英的子女？"
-    options: [有随行子女, 有子女（留在中国）, 无子女]
-  - id: sp-housing
-    ask: "在英国（或计划在英国）的住房安排是？"
-    options: [自有住房, 租房, 与亲友同住, 尚未安排]
-
+- id: sp-partner-status
+  ask: 您的配偶/伴侣在英国的身份是？
+  options:
+  - 英国公民
+  - 英国永居
+  - 其他（如难民/庇护等）
+- id: sp-relationship-type
+  ask: 您与配偶/伴侣的关系形式是？
+  options:
+  - 已婚（已领证）
+  - 民事伴侣关系
+  - 未婚同居
+  - 其他
+- id: sp-relationship-duration
+  ask: 您与配偶/伴侣在一起多久了？
+  options:
+  - 2 年以上
+  - 1-2 年
+  - 1 年以内
+- id: sp-english
+  ask: 您的英语水平如何？
+  options:
+  - A1
+  - A2
+  - B1
+  - B2 及以上
+  - 暂无考试
+- id: sp-income
+  ask: 您和配偶的合计年收入（或可用存款）大约是多少？
+- id: sp-children
+  ask: 是否有需要随行或已在英的子女？
+  options:
+  - 有随行子女
+  - 有子女（留在中国）
+  - 无子女
+- id: sp-housing
+  ask: 在英国（或计划在英国）的住房安排是？
+  options:
+  - 自有住房
+  - 租房
+  - 与亲友同住
+  - 尚未安排
 eligibility:
-  - id: el-sp-01
-    question: "关系真实且持续"
-    accept: "与英籍/永居配偶的关系真实且持续，已婚/民事伴侣关系或同居满 2 年"
-    fail_hint: "未婚同居需提供覆盖 2 年的共同生活证据（账单、银行流水、通信记录等），材料不足会直接拒签。"
-  - id: el-sp-02
-    question: "英语水平"
-    accept: "英语达到 A1 或以上（首签 A1，境内续签需 A2，以官网要求为准）"
-    fail_hint: "需参加内政部认可的 SELT 英语考试并取得合格成绩，成绩有效期 2 年。"
-  - id: el-sp-03
-    question: "收入门槛"
-    accept: "夫妻合计年收入 ≥ £29,000（或存款 ≥ £88,500，2024-2025 规则，具体以官网最新为准）"
-    fail_hint: "受雇收入需连续 6 个月满足门槛，存款需连续存满 6 个月；收入不足可结合存款补足差额。"
-  - id: el-sp-04
-    question: "住房条件"
-    accept: "在英国有合适住房，无过度拥挤，且无需依赖公共资金（福利）"
-    fail_hint: "需提供住房所有权/租约证明并说明居住人数与房间数，避免被认定过度拥挤。"
-  - id: el-sp-05
-    question: "双方年龄与真实意图"
-    accept: "申请人与配偶均年满 18 周岁，婚姻/伴侣关系目的真实"
-    fail_hint: "签证官会面试或审查关系证据，请准备合影、共同财务、聊天记录等持续关系材料。"
-
+- id: el-sp-01
+  question: 关系真实且持续
+  accept: 与英籍/永居配偶的关系真实且持续，已婚/民事伴侣关系或同居满 2 年
+  fail_hint: 未婚同居需提供覆盖 2 年的共同生活证据（账单、银行流水、通信记录等），材料不足会直接拒签。
+- id: el-sp-02
+  question: 英语水平
+  accept: 英语达到 A1 或以上（首签 A1，境内续签需 A2，以官网要求为准）
+  fail_hint: 需参加内政部认可的 SELT 英语考试并取得合格成绩，成绩有效期 2 年。
+- id: el-sp-03
+  question: 收入门槛
+  accept: 夫妻合计年收入 ≥ £29,000（或存款 ≥ £88,500，2024-2025 规则，具体以官网最新为准）
+  fail_hint: 受雇收入需连续 6 个月满足门槛，存款需连续存满 6 个月；收入不足可结合存款补足差额。
+- id: el-sp-04
+  question: 住房条件
+  accept: 在英国有合适住房，无过度拥挤，且无需依赖公共资金（福利）
+  fail_hint: 需提供住房所有权/租约证明并说明居住人数与房间数，避免被认定过度拥挤。
+- id: el-sp-05
+  question: 双方年龄与真实意图
+  accept: 申请人与配偶均年满 18 周岁，婚姻/伴侣关系目的真实
+  fail_hint: 签证官会面试或审查关系证据，请准备合影、共同财务、聊天记录等持续关系材料。
 required_documents:
-  - id: doc-sp-passports
-    name: 双方有效护照
-    type: passport
-    required: true
-    notes: "申请人本人护照及配偶护照均需在有效期内；护照信息页需清晰扫描。"
-    checks:
-      - id: chk-sp-01
-        label: 双方护照有效
-        ask: "您本人与配偶的护照是否都在有效期内？"
-        fail_hint: "请先更新过期护照；即将过期的建议先换发再递交申请。"
-      - id: chk-sp-02
-        label: 信息一致
-        ask: "护照上的姓名、出生日期等信息是否与申请表及其他材料一致？"
-        fail_hint: "姓名拼写不一致（如婚后改名）需附改名证明或结婚证说明。"
-
-  - id: doc-sp-relationship
-    name: 结婚证/同居证明（2 年同居材料）
-    type: relationship_proof
-    required: true
-    notes: "已婚提供结婚证（需翻译公证）；未婚同居须提供覆盖 2 年的共同生活证据。"
-    checks:
-      - id: chk-sp-03
-        label: 结婚证合规
-        ask: "结婚证是否已附正规翻译与公证（非英文需翻译件）？"
-        fail_hint: "结婚证需由正规翻译机构翻译并附译者声明，否则材料无效。"
-      - id: chk-sp-04
-        label: 同居材料覆盖 2 年
-        ask: "未婚同居的，是否准备了覆盖最近 2 年的共同生活证据（联合账单、银行流水、通信记录等）？"
-        fail_hint: "请尽量覆盖 2 年且体现连续性，材料零散或时间断裂容易被质疑关系真实性。"
-      - id: chk-sp-05
-        label: 关系持续性
-        ask: "材料是否体现关系持续（如合影、共同旅行记录、聊天记录）？"
-        fail_hint: "仅领证/登记不足以证明持续关系，请补充日常互动与共同生活的证据。"
-
-  - id: doc-sp-english
-    name: 英语能力证明（A1 或以上）
-    type: english_certificate
-    required: true
-    notes: "需内政部认可的 SELT 英语考试（听说读写）成绩；首签 A1，续签 A2。"
-    checks:
-      - id: chk-sp-06
-        label: 考试类型合规
-        ask: "英语考试是否为内政部认可的 SELT 类型（如 Trinity College、IELTS SELT）？"
-        fail_hint: "普通雅思/培训类成绩通常不适用，请确认报考 UKVI SELT 类别。"
-      - id: chk-sp-07
-        label: 成绩在有效期内
-        ask: "英语成绩是否在 2 年有效期内，且达到 A1（或续签 A2）要求？"
-        fail_hint: "成绩过期需重新考试，请提前安排报考并预留出分时间。"
-
-  - id: doc-sp-income
-    name: 收入证明（工资单/银行流水/自雇收入，或存款证明）
-    type: income_proof
-    required: true
-    notes: "受雇提供工资单与银行流水；自雇提供报税记录与账户；或以连续存满 6 个月的存款达标。"
-    checks:
-      - id: chk-sp-08
-        label: 受雇收入连续 6 个月
-        ask: "受雇的，是否准备了最近 6 个月的工资单与对应银行流水，且月均满足收入门槛？"
-        fail_hint: "收入按近 6 个月平均计算，不足 £29,000/年需结合存款或换高薪工作后再申请。"
-      - id: chk-sp-09
-        label: 自雇收入材料
-        ask: "自雇的，是否准备了报税记录（SA302）、公司账户流水等完整收入材料？"
-        fail_hint: "自雇收入证明较复杂，建议咨询专业顾问，并确保材料覆盖完整的财务年度。"
-      - id: chk-sp-10
-        label: 存款达标
-        ask: "以存款达标的，存款是否 ≥ £88,500 且已连续存满 6 个月？"
-        fail_hint: "存款不足或存期不满 6 个月均不满足要求，请确认存期后再递交。"
-
-  - id: doc-sp-accommodation
-    name: 住房证明
-    type: accommodation_proof
-    required: true
-    notes: "证明在英国有合适住房且无过度拥挤；可提供房产证明或租约。"
-    checks:
-      - id: chk-sp-11
-        label: 住房权属证明
-        ask: "是否可提供英国的住房所有权证明或有效租约？"
-        fail_hint: "请准备房产证/租约及房东信息；与亲友同住需提供同意居住的书面说明。"
-      - id: chk-sp-12
-        label: 无过度拥挤
-        ask: "住房的房间数量与预计居住人数是否匹配（无过度拥挤）？"
-        fail_hint: "请列出居住人数与房间数，避免因过度拥挤被拒。"
-
-  - id: doc-sp-partner-status
-    name: 配偶在英身份证明
-    type: proof_of_status
-    required: true
-    notes: "英籍配偶提供护照（含国籍页）；永居配偶提供 BRP 或永居确认函。"
-    checks:
-      - id: chk-sp-13
-        label: 身份材料齐全
-        ask: "配偶的英籍护照（国籍页）或永居 BRP 是否可提供？"
-        fail_hint: "请提供配偶在英合法身份的清晰扫描件，否则无法证明担保资格。"
-      - id: chk-sp-14
-        label: 材料在有效期内
-        ask: "配偶的 BRP 等身份材料是否仍在有效期内？"
-        fail_hint: "永居身份一般长期有效，但 BRP 过期需先申请更换或出具永居确认函。"
-
-  - id: doc-sp-children
-    name: 子女材料（如适用）
-    type: family_record
-    required: false
-    notes: "子女随行或已在英需提供出生证明、监护权材料；随行子女需单独递交申请。"
-    checks:
-      - id: chk-sp-15
-        label: 出生证明与监护权
-        ask: "随行子女的出生证明及父母监护权材料是否齐全？"
-        fail_hint: "单亲随行的需提供监护权证明或另一方同意书，避免因监护权不明被拒。"
-      - id: chk-sp-16
-        label: 随行申请
-        ask: "随行子女是否已作为 dependent child 单独递交签证申请？"
-        fail_hint: "子女不能随主申请自动获批，需各自递交申请并附关系证明。"
-
+- id: doc-sp-passports
+  name: 双方有效护照
+  type: passport
+  required: true
+  notes: 申请人本人护照及配偶护照均需在有效期内；护照信息页需清晰扫描。
+  checks:
+  - id: chk-sp-01
+    label: 双方护照有效
+    ask: 您本人与配偶的护照是否都在有效期内？
+    fail_hint: 请先更新过期护照；即将过期的建议先换发再递交申请。
+  - id: chk-sp-02
+    label: 信息一致
+    ask: 护照上的姓名、出生日期等信息是否与申请表及其他材料一致？
+    fail_hint: 姓名拼写不一致（如婚后改名）需附改名证明或结婚证说明。
+- id: doc-sp-relationship
+  name: 结婚证/同居证明（2 年同居材料）
+  type: relationship_proof
+  required: true
+  notes: 已婚提供结婚证（需翻译公证）；未婚同居须提供覆盖 2 年的共同生活证据。
+  checks:
+  - id: chk-sp-03
+    label: 结婚证合规
+    ask: 结婚证是否已附正规翻译与公证（非英文需翻译件）？
+    fail_hint: 结婚证需由正规翻译机构翻译并附译者声明，否则材料无效。
+  - id: chk-sp-04
+    label: 同居材料覆盖 2 年
+    ask: 未婚同居的，是否准备了覆盖最近 2 年的共同生活证据（联合账单、银行流水、通信记录等）？
+    fail_hint: 请尽量覆盖 2 年且体现连续性，材料零散或时间断裂容易被质疑关系真实性。
+  - id: chk-sp-05
+    label: 关系持续性
+    ask: 材料是否体现关系持续（如合影、共同旅行记录、聊天记录）？
+    fail_hint: 仅领证/登记不足以证明持续关系，请补充日常互动与共同生活的证据。
+- id: doc-sp-english
+  name: 英语能力证明（A1 或以上）
+  type: english_certificate
+  required: true
+  notes: 需内政部认可的 SELT 英语考试（听说读写）成绩；首签 A1，续签 A2。
+  checks:
+  - id: chk-sp-06
+    label: 考试类型合规
+    ask: 英语考试是否为内政部认可的 SELT 类型（如 Trinity College、IELTS SELT）？
+    fail_hint: 普通雅思/培训类成绩通常不适用，请确认报考 UKVI SELT 类别。
+  - id: chk-sp-07
+    label: 成绩在有效期内
+    ask: 英语成绩是否在 2 年有效期内，且达到 A1（或续签 A2）要求？
+    fail_hint: 成绩过期需重新考试，请提前安排报考并预留出分时间。
+- id: doc-sp-income
+  name: 收入证明（工资单/银行流水/自雇收入，或存款证明）
+  type: income_proof
+  required: true
+  notes: 受雇提供工资单与银行流水；自雇提供报税记录与账户；或以连续存满 6 个月的存款达标。
+  checks:
+  - id: chk-sp-08
+    label: 受雇收入连续 6 个月
+    ask: 受雇的，是否准备了最近 6 个月的工资单与对应银行流水，且月均满足收入门槛？
+    fail_hint: 收入按近 6 个月平均计算，不足 £29,000/年需结合存款或换高薪工作后再申请。
+  - id: chk-sp-09
+    label: 自雇收入材料
+    ask: 自雇的，是否准备了报税记录（SA302）、公司账户流水等完整收入材料？
+    fail_hint: 自雇收入证明较复杂，建议咨询专业顾问，并确保材料覆盖完整的财务年度。
+  - id: chk-sp-10
+    label: 存款达标
+    ask: 以存款达标的，存款是否 ≥ £88,500 且已连续存满 6 个月？
+    fail_hint: 存款不足或存期不满 6 个月均不满足要求，请确认存期后再递交。
+- id: doc-sp-accommodation
+  name: 住房证明
+  type: accommodation_proof
+  required: true
+  notes: 证明在英国有合适住房且无过度拥挤；可提供房产证明或租约。
+  checks:
+  - id: chk-sp-11
+    label: 住房权属证明
+    ask: 是否可提供英国的住房所有权证明或有效租约？
+    fail_hint: 请准备房产证/租约及房东信息；与亲友同住需提供同意居住的书面说明。
+  - id: chk-sp-12
+    label: 无过度拥挤
+    ask: 住房的房间数量与预计居住人数是否匹配（无过度拥挤）？
+    fail_hint: 请列出居住人数与房间数，避免因过度拥挤被拒。
+- id: doc-sp-partner-status
+  name: 配偶在英身份证明
+  type: proof_of_status
+  required: true
+  notes: 英籍配偶提供护照（含国籍页）；永居配偶提供 BRP 或永居确认函。
+  checks:
+  - id: chk-sp-13
+    label: 身份材料齐全
+    ask: 配偶的英籍护照（国籍页）或永居 BRP 是否可提供？
+    fail_hint: 请提供配偶在英合法身份的清晰扫描件，否则无法证明担保资格。
+  - id: chk-sp-14
+    label: 材料在有效期内
+    ask: 配偶的 BRP 等身份材料是否仍在有效期内？
+    fail_hint: 永居身份一般长期有效，但 BRP 过期需先申请更换或出具永居确认函。
+- id: doc-sp-children
+  name: 子女材料（如适用）
+  type: family_record
+  required: false
+  notes: 子女随行或已在英需提供出生证明、监护权材料；随行子女需单独递交申请。
+  checks:
+  - id: chk-sp-15
+    label: 出生证明与监护权
+    ask: 随行子女的出生证明及父母监护权材料是否齐全？
+    fail_hint: 单亲随行的需提供监护权证明或另一方同意书，避免因监护权不明被拒。
+  - id: chk-sp-16
+    label: 随行申请
+    ask: 随行子女是否已作为 dependent child 单独递交签证申请？
+    fail_hint: 子女不能随主申请自动获批，需各自递交申请并附关系证明。
 faq:
-  - q: "配偶签证处理需要多久？"
-    a: "境外申请标准服务通常 12 周内出结果，境内申请通常 8 周；可选购优先服务（5 个工作日）或超级优先服务（1 个工作日，视开放情况），需额外付费。"
-    keywords: [处理, 时间, 多久, 出签, 加急, processing]
-  - q: "配偶签证如何拿到永居？"
-    a: "采用 5 年路径：首签 2.5 年 + 续签 2.5 年，满 5 年且满足英语、Life in the UK 测试等要求后可申请永居（ILR）。"
-    keywords: [永居, 绿卡, 五年, 路径, ILR, 入籍]
-  - q: "收入要求最近有什么变化？"
-    a: "2024 年 4 月 11 日起收入门槛由 £18,600 上调至 £29,000/年；官方计划 2025 年进一步上调至 £38,700，具体以官网最新规则为准。"
-    keywords: [收入, 门槛, 工资, 变化, 标准, income, £29000]
-  - q: "子女可以随行吗？"
-    a: "可以。子女可作为 dependent child 随行，需各自递交申请并附出生证明与监护权材料；在英期间可就读公立学校。"
-    keywords: [子女, 孩子, 随行, 小孩, 陪读, child]
-  - q: "可以在英国境内申请吗？"
-    a: "首次申请通常需在英国境外递交（或在境内符合特定豁免情形，如持伴侣签证转换）；境内主要适用于续签或转签。建议按自身情况选择递交地点。"
-    keywords: [境内, 境外, 申请, 递交, 地点, 转签, 续签]
-
+- q: 配偶签证处理需要多久？
+  a: 境外申请标准服务通常 12 周内出结果，境内申请通常 8 周；可选购优先服务（5 个工作日）或超级优先服务（1 个工作日，视开放情况），需额外付费。
+  keywords:
+  - 处理
+  - 时间
+  - 多久
+  - 出签
+  - 加急
+  - processing
+- q: 配偶签证如何拿到永居？
+  a: 采用 5 年路径：首签 2.5 年 + 续签 2.5 年，满 5 年且满足英语、Life in the UK 测试等要求后可申请永居（ILR）。
+  keywords:
+  - 永居
+  - 绿卡
+  - 五年
+  - 路径
+  - ILR
+  - 入籍
+- q: 收入要求最近有什么变化？
+  a: 2024 年 4 月 11 日起收入门槛由 £18,600 上调至 £29,000/年；官方计划 2025 年进一步上调至 £38,700，具体以官网最新规则为准。
+  keywords:
+  - 收入
+  - 门槛
+  - 工资
+  - 变化
+  - 标准
+  - income
+  - £29000
+- q: 子女可以随行吗？
+  a: 可以。子女可作为 dependent child 随行，需各自递交申请并附出生证明与监护权材料；在英期间可就读公立学校。
+  keywords:
+  - 子女
+  - 孩子
+  - 随行
+  - 小孩
+  - 陪读
+  - child
+- q: 可以在英国境内申请吗？
+  a: 首次申请通常需在英国境外递交（或在境内符合特定豁免情形，如持伴侣签证转换）；境内主要适用于续签或转签。建议按自身情况选择递交地点。
+  keywords:
+  - 境内
+  - 境外
+  - 申请
+  - 递交
+  - 地点
+  - 转签
+  - 续签
 risk_flags:
-  - id: rf-sp-01
-    condition: "关系材料不足（同居证据缺失或时间断裂）"
-    note: "未婚同居需覆盖 2 年的连续证据；已婚也建议补充合影、共同财务等体现关系持续的材料。"
-  - id: rf-sp-02
-    condition: "收入不达门槛（年收入不足 £29,000 或存款不足 £88,500）"
-    note: "请核算近 6 个月平均收入，缺口可结合存款补足，切勿以虚假材料凑数。"
-  - id: rf-sp-03
-    condition: "英语考试过期或类型不符"
-    note: "SELT 成绩有效期 2 年，且须为内政部认可考试类型，请提前确认并重新报考。"
-  - id: rf-sp-04
-    condition: "住房过度拥挤或依赖公共资金"
-    note: "请准备住房权属/租约并说明居住人数，确认不领取英国公共福利（public funds）。"
+- id: rf-sp-01
+  condition: 关系材料不足（同居证据缺失或时间断裂）
+  note: 未婚同居需覆盖 2 年的连续证据；已婚也建议补充合影、共同财务等体现关系持续的材料。
+- id: rf-sp-02
+  condition: 收入不达门槛（年收入不足 £29,000 或存款不足 £88,500）
+  note: 请核算近 6 个月平均收入，缺口可结合存款补足，切勿以虚假材料凑数。
+- id: rf-sp-03
+  condition: 英语考试过期或类型不符
+  note: SELT 成绩有效期 2 年，且须为内政部认可考试类型，请提前确认并重新报考。
+- id: rf-sp-04
+  condition: 住房过度拥挤或依赖公共资金
+  note: 请准备住房权属/租约并说明居住人数，确认不领取英国公共福利（public funds）。
+sources:
+- url: https://www.gov.uk/uk-family-visa/partner-spouse
+  title: 'Family visas: partner (spouse) - overview'
+  retrieved_at: '2026-08-21'
+  review_interval_days: 90
+- url: https://www.gov.uk/uk-family-visa/partner-spouse/eligibility
+  title: 'Family visas: partner - eligibility'
+  retrieved_at: '2026-08-21'
+  review_interval_days: 90
+- url: https://www.gov.uk/uk-family-visa/partner-spouse/documents-youll-need-to-prove-your-relationship
+  title: 'Family visas: partner - relationship evidence'
+  retrieved_at: '2026-08-21'
+  review_interval_days: 90

@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 from ..agent.core import AgentCore, openai_factory, stub_factory
+from ..config import load_config, make_agent_factory
 from ..knowledge.feedback import audit_feedback, export_feedback, ingest_feedback, load_feedback
 from ..knowledge.loader import default_knowledge_dir, load_knowledge_base
 from ..orchestrator.manager import ConversationManager
@@ -26,14 +27,36 @@ from ..orchestrator.store import SessionStore
 def _build_manager(knowledge_dir: str, db_path: str, provider: str) -> ConversationManager:
     kb = load_knowledge_base(knowledge_dir)
     store = SessionStore(db_path)
-    factory = openai_factory() if provider == "openai" else stub_factory(kb)
+    if provider == "stub":
+        factory = stub_factory(kb)
+    else:
+        from ..llm.openai_provider import OpenAIProvider
+
+        provider_cfg = {"deepseek": ("https://api.deepseek.com", "deepseek-chat")}
+        base_url, model = provider_cfg.get(provider, (None, None))
+        factory = openai_factory(
+            OpenAIProvider(base_url=base_url, model=model)
+        )
+    return ConversationManager(agent=AgentCore(provider_factory=factory, knowledge=kb), store=store)
+
+
+def _build_manager_from_config(cfg) -> ConversationManager:
+    """按配置构建 manager（provider / db / knowledge 均来自配置文件）。"""
+    knowledge_dir = cfg.paths.knowledge or str(default_knowledge_dir())
+    kb = load_knowledge_base(knowledge_dir)
+    store = SessionStore(cfg.paths.db)
+    factory = make_agent_factory(cfg, kb)
     return ConversationManager(agent=AgentCore(provider_factory=factory, knowledge=kb), store=store)
 
 
 def _cmd_chat(args: argparse.Namespace) -> int:
-    manager = _build_manager(args.knowledge, args.db, args.provider)
+    manager = _build_manager_from_config(args.config) if args.config else _build_manager(
+        args.knowledge, args.db, args.provider
+    )
     print("=" * 60)
     print("UK Visa Agent — 本地演示（模拟 WhatsApp 对话）")
+    if args.config:
+        print(f"配置: {args.config.source_file} · provider: {args.config.llm.provider}")
     print("输入消息开始；输入 exit 退出；输入 status 查看进度。")
     print("=" * 60)
     while True:
@@ -52,7 +75,9 @@ def _cmd_chat(args: argparse.Namespace) -> int:
 
 
 def _cmd_export_feedback(args: argparse.Namespace) -> int:
-    store = SessionStore(args.db)
+    cfg = load_config(args.config) if args.config else None
+    db = cfg.paths.db if cfg else args.db
+    store = SessionStore(db)
     case = store.load(args.case) if args.case else None
     if case is None:
         # 按 contact 兜底
@@ -70,9 +95,11 @@ def _cmd_export_feedback(args: argparse.Namespace) -> int:
 
 
 def _cmd_ingest_feedback(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config) if args.config else None
+    knowledge_dir = cfg.paths.knowledge if cfg and cfg.paths.knowledge else args.knowledge
     fb = load_feedback(args.file)
     print(f"反馈: case={fb.case_id} category={fb.category} severity={fb.severity}")
-    plan = ingest_feedback(args.file, args.knowledge, apply=args.apply)
+    plan = ingest_feedback(args.file, knowledge_dir, apply=args.apply)
     for item in plan:
         if item.get("type") == "error":
             print(f"  [错误] {item['message']}")
@@ -117,28 +144,81 @@ def _cmd_audit_feedback(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_audit_sources(args: argparse.Namespace) -> int:
+    """审计官方来源复审状态（UK 官网条款更新策略）。"""
+    from ..knowledge.loader import audit_official_sources
+
+    sources = audit_official_sources(args.knowledge)
+    if not sources:
+        print("知识包中没有配置官方来源。")
+        return 0
+    due = [s for s in sources if s["due"]]
+    print(f"官方来源共 {len(sources)} 条，其中 {len(due)} 条已到复审期：")
+    for s in sorted(sources, key=lambda x: (x["due"], x["package"])):
+        mark = "🔴 到期" if s["due"] else "🟢 有效"
+        age = f"{s['days_ago']} 天前" if s["days_ago"] is not None else "未记录"
+        print(f"  {mark} [{s['package']}] {s['title']}（{age} / 周期 {s['interval_days']} 天）")
+        print(f"       {s['url']}")
+    if due:
+        print("\n请核对 gov.uk 官网最新条款，更新对应知识包并 bump 版本（changelog 记录变更）。")
+        return 2
+    return 0
+
+
+def _cmd_progress(args: argparse.Namespace) -> int:
+    """可视化客户办理进度（分类-阶段-状态）。"""
+    from ..deliverable.progress import build_progress, render_text
+
+    cfg = load_config(args.config) if args.config else None
+    db = cfg.paths.db if cfg else args.db
+    knowledge_dir = (cfg.paths.knowledge if cfg and cfg.paths.knowledge else None) or args.knowledge
+    store = SessionStore(db)
+    case = store.load(args.case) if args.case else None
+    if case is None:
+        case = store.find_by_contact(args.case, "cli") or store.find_by_contact(args.case, "api")
+    if case is None:
+        print(f"未找到 case: {args.case}")
+        return 1
+    kb = load_knowledge_base(knowledge_dir)
+    print(render_text(build_progress(case, kb)))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ukva-cli", description="UK Visa Agent 工具")
     sub = parser.add_subparsers(dest="cmd")
 
     p_chat = sub.add_parser("chat", help="交互式对话演示")
+    p_chat.add_argument("--config", default=None, help="配置文件路径（优先级高于 --provider/--db/--knowledge）")
     p_chat.add_argument("--knowledge", default=str(default_knowledge_dir()))
     p_chat.add_argument("--db", default="data/sessions.db")
-    p_chat.add_argument("--provider", choices=["stub", "openai"], default="stub")
+    p_chat.add_argument("--provider", choices=["stub", "openai", "deepseek"], default="stub")
     p_chat.add_argument("--contact", default="cli-user")
 
     p_exp = sub.add_parser("export-feedback", help="导出 case 为专家反馈记录")
     p_exp.add_argument("--case", required=True, help="case_id 或 contact_id")
+    p_exp.add_argument("--config", default=None, help="配置文件路径（用于 db 路径）")
     p_exp.add_argument("--db", default="data/sessions.db")
     p_exp.add_argument("--out", default=str(Path(default_knowledge_dir()) / "feedback"))
 
     p_ing = sub.add_parser("ingest-feedback", help="将反馈转成知识包变更")
     p_ing.add_argument("--file", required=True, help="反馈 YAML 路径")
+    p_ing.add_argument("--config", default=None, help="配置文件路径（用于 knowledge 目录）")
     p_ing.add_argument("--knowledge", default=str(default_knowledge_dir()))
     p_ing.add_argument("--apply", action="store_true", help="写入知识包（默认 dry-run）")
 
     p_aud = sub.add_parser("audit-feedback", help="列出未应用的反馈")
     p_aud.add_argument("--dir", default=str(Path(default_knowledge_dir()) / "feedback"))
+
+    p_src = sub.add_parser("audit-official-sources", help="审计 gov.uk 官方来源复审状态")
+    p_src.add_argument("--config", default=None)
+    p_src.add_argument("--knowledge", default=str(default_knowledge_dir()))
+
+    p_prog = sub.add_parser("progress", help="可视化客户办理进度（分类-阶段-状态）")
+    p_prog.add_argument("--case", required=True, help="case_id 或 contact_id")
+    p_prog.add_argument("--config", default=None)
+    p_prog.add_argument("--db", default="data/sessions.db")
+    p_prog.add_argument("--knowledge", default=str(default_knowledge_dir()))
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -149,6 +229,8 @@ def main(argv: list[str] | None = None) -> int:
         "export-feedback": _cmd_export_feedback,
         "ingest-feedback": _cmd_ingest_feedback,
         "audit-feedback": _cmd_audit_feedback,
+        "audit-official-sources": _cmd_audit_sources,
+        "progress": _cmd_progress,
     }
     return handlers[args.cmd](args)
 

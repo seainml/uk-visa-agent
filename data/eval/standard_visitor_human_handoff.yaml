@@ -1,0 +1,30 @@
+# 标准访客签证 — 专家介入（human handoff）：客户材料中途要求转人工
+id: standard_visitor_human_handoff
+category: standard_visitor
+description: "客户在材料收集阶段要求人工顾问介入，case 标记 human_handoff 且进度保留"
+script:
+  - user: "我想申请去英国旅游"
+  - user: "旅游"
+  - user: "两周"
+  - user: "下个月"
+  - user: "在职员工"
+  - user: "公司"
+  - user: "两万"
+  - user: "第一次"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "有"
+    expect:
+      contains: ["护照"]
+  - user: "我要转人工，麻烦安排一个真人顾问"
+    expect:
+      contains: ["人工顾问"]
+  - user: "还缺什么材料？"
+    expect:
+      contains: ["资金证明"]
+final_expect:
+  human_handoff: true
+  stage: documents
+  documents:
+    doc-passport: collected

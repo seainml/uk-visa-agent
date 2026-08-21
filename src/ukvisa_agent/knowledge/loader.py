@@ -91,14 +91,15 @@ def _tokenize(text: str) -> list[str]:
     return re.findall(r"[\w\u4e00-\u9fff]+", text.lower())
 
 
-def load_knowledge_base(knowledge_dir: str | Path) -> KnowledgeBase:
+def load_knowledge_base(knowledge_dir: str | Path | None = None) -> KnowledgeBase:
     """从目录加载知识包。知识目录结构：
     knowledge/
       _index.yaml          # categories: {id: file.yaml}, common_rules: document_rules.yaml
       <category>.yaml
       document_rules.yaml
+    knowledge_dir=None 时使用仓库内置目录。
     """
-    root = Path(knowledge_dir)
+    root = Path(knowledge_dir) if knowledge_dir is not None else default_knowledge_dir()
     index_path = root / _INDEX_FILE
     if not index_path.exists():
         raise KnowledgeError(f"缺少索引文件: {index_path}")
@@ -165,6 +166,23 @@ def _validate(packages: dict[str, KnowledgePackage], common_rules: KnowledgePack
                 )
         except ValueError:
             logger.warning("知识包 %s 的 last_reviewed 格式非法: %s", pkg.id, pkg.last_reviewed)
+        # 官方来源复审时效（UK 官网条款变更策略）
+        for src in pkg.sources:
+            if not src.retrieved_at:
+                logger.warning("知识包 %s 的来源 %s 缺少 retrieved_at（无法跟踪官网变更）", pkg.id, src.url)
+                continue
+            try:
+                retrieved = datetime.date.fromisoformat(src.retrieved_at)
+                if datetime.date.today() - retrieved > datetime.timedelta(days=src.review_interval_days):
+                    logger.warning(
+                        "知识包 %s 的官方来源已到复审期（%s，%s 天前核对）: %s",
+                        pkg.id,
+                        src.url,
+                        (datetime.date.today() - retrieved).days,
+                        src.title,
+                    )
+            except ValueError:
+                logger.warning("知识包 %s 来源 %s 的 retrieved_at 格式非法: %s", pkg.id, src.url, src.retrieved_at)
         for doc in pkg.required_documents:
             if doc.id in seen_doc_ids:
                 raise KnowledgeError(f"文档 id 重复: {doc.id}")
@@ -187,3 +205,38 @@ def _validate(packages: dict[str, KnowledgePackage], common_rules: KnowledgePack
 def default_knowledge_dir() -> Path:
     """项目 knowledge/ 目录（相对本文件向上三级）。"""
     return Path(__file__).resolve().parents[3] / "knowledge"
+
+
+def audit_official_sources(knowledge_dir: str | Path | None = None) -> list[dict]:
+    """审计官方来源复审状态：返回每条来源的 {package, title, url, retrieved_at, interval_days, due}。
+
+    due=True 表示已超过复审周期，需要重新核对官网条款。
+    """
+    import datetime
+
+    kb = load_knowledge_base(knowledge_dir)
+    today = datetime.date.today()
+    out: list[dict] = []
+    for pkg in kb.packages.values():
+        for src in pkg.sources:
+            due = True
+            days_ago: int | None = None
+            if src.retrieved_at:
+                try:
+                    retrieved = datetime.date.fromisoformat(src.retrieved_at)
+                    days_ago = (today - retrieved).days
+                    due = days_ago > src.review_interval_days
+                except ValueError:
+                    pass
+            out.append(
+                {
+                    "package": pkg.id,
+                    "title": src.title or src.url,
+                    "url": src.url,
+                    "retrieved_at": src.retrieved_at,
+                    "interval_days": src.review_interval_days,
+                    "due": due,
+                    "days_ago": days_ago,
+                }
+            )
+    return out

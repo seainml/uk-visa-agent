@@ -40,6 +40,7 @@ NO_SUBSTRING_BUT_YES = ("没问题", "没关系", "不麻烦")
 YES_SUBSTRING_BUT_NO = ("无法提供", "难以提供", "没有提供", "尚未提供", "未能提供")
 GAP_WORDS = ("缺", "还差", "清单", "进度", "还缺", "报告", "材料都", "齐了", "齐吗", "status")
 FAKE_ASK_WORDS = ("？", "吗", "多少", "多久", "怎么", "能", "需要", "费用", "可以吗", "如何", "啥")
+HANDOFF_WORDS = ("人工", "真人", "转人工", "人工顾问", "人工客服", "顾问介入", "找个人", "人工介入")
 
 
 def _tokenize(text: str) -> set[str]:
@@ -89,16 +90,24 @@ class StubProvider:
                 "请问您计划申请哪种签证：旅游（标准访客）、工作、留学还是配偶签证？"
             )
 
-        # 2) FAQ / 流程问题（任何时候可回答，不推进流程）
+        # 2) 专家介入请求（任何时候可触发）
+        if any(w in t for w in HANDOFF_WORDS):
+            self._exec("request_human_handoff", {"reason": t})
+            return (
+                "好的，已为您转接人工顾问。您的对话与材料进度已完整保留，"
+                "人工顾问将尽快与您联系跟进。感谢您的耐心！"
+            )
+
+        # 3) FAQ / 流程问题（任何时候可回答，不推进流程）
         faq_hits = self.kb.search_faq(t, case.visa_category, top_k=1)
         if faq_hits and self._looks_like_question(t):
             return faq_hits[0].a
 
-        # 3) 状态/缺口查询
+        # 4) 状态/缺口查询
         if any(w in t for w in GAP_WORDS):
             return self._status_summary()
 
-        # 4) 未选择类别
+        # 5) 未选择类别
         if not case.visa_category:
             cat = self._detect_category(t)
             if cat:

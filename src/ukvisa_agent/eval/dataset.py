@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +24,7 @@ class EvalCase:
     script: list[dict[str, Any]]
     final_expect: dict[str, Any]
     source: str = ""
+    persona: dict[str, Any] = field(default_factory=dict)  # LLM 模拟客户画像（可选）
 
     @property
     def turn_expects(self) -> list[dict[str, Any] | None]:
@@ -57,4 +58,5 @@ def _parse_case(raw: dict[str, Any], source: str) -> EvalCase:
         script=script,
         final_expect=raw["final_expect"],
         source=source,
+        persona=raw.get("persona", {}) or {},
     )

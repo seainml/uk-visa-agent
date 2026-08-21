@@ -126,6 +126,15 @@ def tool_definitions() -> list[dict[str, Any]]:
             "生成客户的申请就绪报告并结束流程（进入 delivered）。",
             {"type": "object", "properties": {}},
         ),
+        tool_spec(
+            "request_human_handoff",
+            "客户要求人工介入，或遇到超出 AI 顾问能力范围的情况时，转接人工顾问。",
+            {
+                "type": "object",
+                "properties": {"reason": {"type": "string", "description": "转人工原因"}},
+                "required": ["reason"],
+            },
+        ),
     ]
 
 
@@ -159,6 +168,14 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
     if name == "select_category":
         category_id = str(args["category_id"])
         kb.get(category_id)  # 校验存在
+        if case.visa_category == category_id:
+            # 幂等：类别已选择时给出明确指引，避免 LLM 每轮重复选择
+            pkg = kb.get(category_id)
+            if case.stage == Stage.PROFILE:
+                next_hint = "进入建档阶段，按 profile_fields 顺序提问。"
+            else:
+                next_hint = f"继续当前阶段（{case.stage.value}）的工作。"
+            return f"类别已是 {pkg.name}，无需重复选择。{next_hint}"
         if case.visa_category and case.visa_category != category_id:
             # 中途换类别：清空旧画像/材料/筛查/风险，避免新旧混杂
             case.profile = {}
@@ -235,6 +252,12 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
         case.pending = None
         path = build_and_save_report(case, kb)
         return f"报告已生成: {path}"
+
+    if name == "request_human_handoff":
+        reason = str(args.get("reason", "客户要求"))
+        case.human_handoff = True
+        case.pending = None
+        return f"已转接人工顾问（原因：{reason}）。会话将被标记为待人工跟进。"
 
     return f"未知工具: {name}"
 

@@ -20,6 +20,10 @@ data/sessions.db
 .env.*
 *.pem
 
+# Local config (may contain API keys) — use config.example.yaml as template
+config.yaml
+config.local.yaml
+
 # OS
 .DS_Store
 

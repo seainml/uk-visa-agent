@@ -1,200 +1,253 @@
-# 学生签证（Student Visa）知识包 —— 覆盖 Tier 4 体系的本科/硕士/语言班申请。
 schema_version: 1
 id: student_visa
 name: 学生签证（Student Visa）
-version: 1.0.0
+version: 1.1.0
 last_reviewed: 2026-08-01
 review_status: reviewed
 changelog:
-  - version: 1.0.0
-    date: 2025-08-01
-    change: 初始化学生签证知识包
-    author: knowledge-team
+- version: 1.1.0
+  date: '2026-08-21'
+  change: 新增 gov.uk 官方条款来源（纳入参考库与复审策略）
+  author: knowledge-team
+- version: 1.0.0
+  date: 2025-08-01
+  change: 初始化学生签证知识包
+  author: knowledge-team
+summary: '学生签证适用于赴英就读全日制课程的申请人（本科、硕士、语言班等）。
 
-summary: |
-  学生签证适用于赴英就读全日制课程的申请人（本科、硕士、语言班等）。
   申请核心是「CAS 与院校担保资质 + 资金证明 + 英语能力」三大支柱，
+
   资金证明需覆盖学费与生活费并连续存满 28 天。
 
+  '
 profile_fields:
-  - id: st-school
-    ask: "您被哪所英国院校录取？"
-  - id: st-cas
-    ask: "CAS（确认录取函）是否已获得？"
-    options: [已获得, 未获得, 正在申请]
-  - id: st-course-type
-    ask: "课程类型是什么？"
-    options: [本科, 硕士, 语言班, 博士, 其他]
-  - id: st-fees
-    ask: "学费与住宿费大概是多少？"
-  - id: st-funds
-    ask: "资金存款情况如何（存款金额、存期、存款形式）？"
-  - id: st-english
-    ask: "英语水平如何？"
-    options: [雅思 6.5 及以上, 雅思 6.0, 雅思 5.5, 其他考试（PTE/托福等）, 暂无考试]
-  - id: st-visa-status
-    ask: "您目前的签证状态是？"
-    options: [无签证, 持英国签证（其他类型）, 曾有拒签记录, 其他]
-
+- id: st-school
+  ask: 您被哪所英国院校录取？
+- id: st-cas
+  ask: CAS（确认录取函）是否已获得？
+  options:
+  - 已获得
+  - 未获得
+  - 正在申请
+- id: st-course-type
+  ask: 课程类型是什么？
+  options:
+  - 本科
+  - 硕士
+  - 语言班
+  - 博士
+  - 其他
+- id: st-fees
+  ask: 学费与住宿费大概是多少？
+- id: st-funds
+  ask: 资金存款情况如何（存款金额、存期、存款形式）？
+- id: st-english
+  ask: 英语水平如何？
+  options:
+  - 雅思 6.5 及以上
+  - 雅思 6.0
+  - 雅思 5.5
+  - 其他考试（PTE/托福等）
+  - 暂无考试
+- id: st-visa-status
+  ask: 您目前的签证状态是？
+  options:
+  - 无签证
+  - 持英国签证（其他类型）
+  - 曾有拒签记录
+  - 其他
 eligibility:
-  - id: el-st-01
-    question: "有效 CAS"
-    accept: "已获得所申请院校签发的有效 CAS（含 CAS 编号），且课程信息与申请一致"
-    fail_hint: "CAS 由院校担保系统（SMS）签发，须在有效期内用于签证申请，请先向院校确认。"
-  - id: el-st-02
-    question: "院校担保资质"
-    accept: "就读院校为英国内政部认可的担保机构（licensed sponsor），课程符合担保要求"
-    fail_hint: "请在内政部担保机构名单中核实院校资质，未获担保资质的院校无法签发 CAS。"
-  - id: el-st-03
-    question: "资金证明"
-    accept: "资金可覆盖学费 + 生活费（伦敦 £1,483/月、非伦敦 £1,136/月，一般按最多 9 个月计算），且已连续存满 28 天"
-    fail_hint: "存款需在本人或父母名下连续存满 28 天且金额达标，否则会被直接拒签。"
-  - id: el-st-04
-    question: "英语水平"
-    accept: "英语达到 B2 水平（如 SELT/雅思 5.5 及以上，具体以院校与课程要求为准）"
-    fail_hint: "多数本科及以上课程要求 B2，语言班要求 B1；请确认 CAS 上标注的语言要求并提前备考。"
-  - id: el-st-05
-    question: "学习真实性"
-    accept: "学习计划真实、课程为全日制，且有合理的能力与动机完成学业"
-    fail_hint: "签证官会评估学习真实性，建议准备学习计划说明与职业规划等辅助材料。"
-
+- id: el-st-01
+  question: 有效 CAS
+  accept: 已获得所申请院校签发的有效 CAS（含 CAS 编号），且课程信息与申请一致
+  fail_hint: CAS 由院校担保系统（SMS）签发，须在有效期内用于签证申请，请先向院校确认。
+- id: el-st-02
+  question: 院校担保资质
+  accept: 就读院校为英国内政部认可的担保机构（licensed sponsor），课程符合担保要求
+  fail_hint: 请在内政部担保机构名单中核实院校资质，未获担保资质的院校无法签发 CAS。
+- id: el-st-03
+  question: 资金证明
+  accept: 资金可覆盖学费 + 生活费（伦敦 £1,483/月、非伦敦 £1,136/月，一般按最多 9 个月计算），且已连续存满 28 天
+  fail_hint: 存款需在本人或父母名下连续存满 28 天且金额达标，否则会被直接拒签。
+- id: el-st-04
+  question: 英语水平
+  accept: 英语达到 B2 水平（如 SELT/雅思 5.5 及以上，具体以院校与课程要求为准）
+  fail_hint: 多数本科及以上课程要求 B2，语言班要求 B1；请确认 CAS 上标注的语言要求并提前备考。
+- id: el-st-05
+  question: 学习真实性
+  accept: 学习计划真实、课程为全日制，且有合理的能力与动机完成学业
+  fail_hint: 签证官会评估学习真实性，建议准备学习计划说明与职业规划等辅助材料。
 required_documents:
-  - id: doc-st-passport
-    name: 有效护照
-    type: passport
-    required: true
-    notes: "护照需在整个课程期间有效；如有旧护照（含过往签证与出入境记录）建议一并提供。"
-    checks:
-      - id: chk-st-01
-        label: 有效期覆盖课程
-        ask: "护照有效期是否覆盖课程结束日期？"
-        fail_hint: "请先申请新护照，确保护照有效期覆盖完整课程周期再递交申请。"
-      - id: chk-st-02
-        label: 旧护照记录
-        ask: "是否有旧护照（含过往英国签证或出入境记录）可以一并提交？"
-        fail_hint: "旧护照能帮助证明出入境记录，建议扫描全部相关签证页一并上传。"
-
-  - id: doc-st-cas
-    name: CAS 确认函（含 CAS 编号）
-    type: cas_letter
-    required: true
-    notes: "CAS 由院校通过担保管理系统签发，包含唯一 CAS 编号与课程/学费信息。"
-    checks:
-      - id: chk-st-03
-        label: CAS 编号有效
-        ask: "CAS 编号是否已从院校处获得且在有效期内？"
-        fail_hint: "CAS 通常在课程开始前约 6 个月内有效，过期需向院校申请重新签发。"
-      - id: chk-st-04
-        label: CAS 信息一致
-        ask: "CAS 上的姓名、课程、学费等信息是否与护照和申请材料一致？"
-        fail_hint: "如信息有误，请立即联系院校更正后重新签发 CAS，切勿自行修改。"
-
-  - id: doc-st-funds
-    name: 资金证明（学费 + 生活费存款）
-    type: bank_statement
-    required: true
-    notes: "证明您有足够资金支付学费与生活费；存款须在本人或父母名下，连续存满 28 天。"
-    checks:
-      - id: chk-st-05
-        label: 连续存满 28 天
-        ask: "资金是否已连续存满 28 天（以账户流水为准）？"
-        fail_hint: "存期不足 28 天会被直接拒签，请务必等到存满后再递交申请。"
-      - id: chk-st-06
-        label: 金额达标
-        ask: "存款金额是否覆盖学费 + 生活费（伦敦 £1,483/月、非伦敦 £1,136/月，按最多 9 个月计）？"
-        fail_hint: "请按「一年学费 + 9 个月生活费」计算所需总额，不足部分需补存。"
-      - id: chk-st-07
-        label: 出具时间
-        ask: "银行对账单是否在递交申请前 31 天内开具？"
-        fail_hint: "请前往银行打印带盖章的流水，确保出具日期在递交前 31 天内。"
-
-  - id: doc-st-english
-    name: 英语能力证明（如 SELT/雅思）
-    type: english_certificate
-    required: true
-    notes: "视院校与课程要求提供 SELT 或雅思等成绩；语言班申请者要求通常更低。"
-    checks:
-      - id: chk-st-08
-        label: 考试类型合规
-        ask: "英语考试成绩类型是否符合院校/CAS 指定的要求（如 UKVI SELT）？"
-        fail_hint: "请确认院校接受的具体考试类型，避免用错考试（如普通雅思与 UKVI 雅思的区别）。"
-      - id: chk-st-09
-        label: 成绩达标且在有效期内
-        ask: "英语成绩是否达到要求分数，且在有效期内（通常 2 年）？"
-        fail_hint: "成绩过期或未达标需重新考试，请预留充足的备考与考试时间。"
-
-  - id: doc-st-academic
-    name: 学历材料（成绩单/毕业证）
-    type: academic_record
-    required: true
-    notes: "用于证明学术背景符合课程要求；非英文材料需附翻译件。"
-    checks:
-      - id: chk-st-10
-        label: 材料齐全
-        ask: "是否已准备好最高学历的毕业证/在读证明与完整成绩单？"
-        fail_hint: "请从学校获取盖章的成绩单与毕业证，并确认学校名称与 CAS 信息一致。"
-      - id: chk-st-11
-        label: 课程衔接合理
-        ask: "学术背景与所申请课程是否衔接合理（如预科升本科、本科升硕士）？"
-        fail_hint: "如存在明显不衔接，建议准备学习动机说明，解释为何选择该课程。"
-
-  - id: doc-st-tb
-    name: 肺结核检测证明（TB test）
-    type: medical_certificate
-    required: true
-    notes: "中国公民赴英学习超过 6 个月须在指定机构做肺结核检测；曾长期居住英国者可能豁免，具体以官网为准。"
-    checks:
-      - id: chk-st-12
-        label: 指定机构检测
-        ask: "肺结核检测是否在英国内政部认可的指定医疗机构完成？"
-        fail_hint: "请务必预约内政部认可名单内的检测机构，非指定机构的报告无效。"
-      - id: chk-st-13
-        label: 报告有效期
-        ask: "检测报告是否在递交申请前 6 个月内出具？"
-        fail_hint: "报告超过 6 个月需重新检测，请合理安排检测时间。"
-
-  - id: doc-st-atas
-    name: ATAS 证明（如专业涉及敏感科技领域）
-    type: atas_certificate
-    required: false
-    notes: "仅当课程涉及部分科学、工程与技术类敏感领域时需要，请以 CAS/院校通知为准。"
-    checks:
-      - id: chk-st-14
-        label: 是否需要 ATAS
-        ask: "课程专业是否涉及需要 ATAS 的敏感科技领域（以院校/CAS 通知为准）？"
-        fail_hint: "若课程涉及敏感领域但未申请 ATAS，签证会被拒；请先向院校确认是否需要。"
-      - id: chk-st-15
-        label: ATAS 信息一致
-        ask: "ATAS 证书上的课程与院校信息是否与 CAS 一致，且仍在有效期内？"
-        fail_hint: "ATAS 申请周期较长（通常 4-8 周），请尽早申请并核对证书信息。"
-
+- id: doc-st-passport
+  name: 有效护照
+  type: passport
+  required: true
+  notes: 护照需在整个课程期间有效；如有旧护照（含过往签证与出入境记录）建议一并提供。
+  checks:
+  - id: chk-st-01
+    label: 有效期覆盖课程
+    ask: 护照有效期是否覆盖课程结束日期？
+    fail_hint: 请先申请新护照，确保护照有效期覆盖完整课程周期再递交申请。
+  - id: chk-st-02
+    label: 旧护照记录
+    ask: 是否有旧护照（含过往英国签证或出入境记录）可以一并提交？
+    fail_hint: 旧护照能帮助证明出入境记录，建议扫描全部相关签证页一并上传。
+- id: doc-st-cas
+  name: CAS 确认函（含 CAS 编号）
+  type: cas_letter
+  required: true
+  notes: CAS 由院校通过担保管理系统签发，包含唯一 CAS 编号与课程/学费信息。
+  checks:
+  - id: chk-st-03
+    label: CAS 编号有效
+    ask: CAS 编号是否已从院校处获得且在有效期内？
+    fail_hint: CAS 通常在课程开始前约 6 个月内有效，过期需向院校申请重新签发。
+  - id: chk-st-04
+    label: CAS 信息一致
+    ask: CAS 上的姓名、课程、学费等信息是否与护照和申请材料一致？
+    fail_hint: 如信息有误，请立即联系院校更正后重新签发 CAS，切勿自行修改。
+- id: doc-st-funds
+  name: 资金证明（学费 + 生活费存款）
+  type: bank_statement
+  required: true
+  notes: 证明您有足够资金支付学费与生活费；存款须在本人或父母名下，连续存满 28 天。
+  checks:
+  - id: chk-st-05
+    label: 连续存满 28 天
+    ask: 资金是否已连续存满 28 天（以账户流水为准）？
+    fail_hint: 存期不足 28 天会被直接拒签，请务必等到存满后再递交申请。
+  - id: chk-st-06
+    label: 金额达标
+    ask: 存款金额是否覆盖学费 + 生活费（伦敦 £1,483/月、非伦敦 £1,136/月，按最多 9 个月计）？
+    fail_hint: 请按「一年学费 + 9 个月生活费」计算所需总额，不足部分需补存。
+  - id: chk-st-07
+    label: 出具时间
+    ask: 银行对账单是否在递交申请前 31 天内开具？
+    fail_hint: 请前往银行打印带盖章的流水，确保出具日期在递交前 31 天内。
+- id: doc-st-english
+  name: 英语能力证明（如 SELT/雅思）
+  type: english_certificate
+  required: true
+  notes: 视院校与课程要求提供 SELT 或雅思等成绩；语言班申请者要求通常更低。
+  checks:
+  - id: chk-st-08
+    label: 考试类型合规
+    ask: 英语考试成绩类型是否符合院校/CAS 指定的要求（如 UKVI SELT）？
+    fail_hint: 请确认院校接受的具体考试类型，避免用错考试（如普通雅思与 UKVI 雅思的区别）。
+  - id: chk-st-09
+    label: 成绩达标且在有效期内
+    ask: 英语成绩是否达到要求分数，且在有效期内（通常 2 年）？
+    fail_hint: 成绩过期或未达标需重新考试，请预留充足的备考与考试时间。
+- id: doc-st-academic
+  name: 学历材料（成绩单/毕业证）
+  type: academic_record
+  required: true
+  notes: 用于证明学术背景符合课程要求；非英文材料需附翻译件。
+  checks:
+  - id: chk-st-10
+    label: 材料齐全
+    ask: 是否已准备好最高学历的毕业证/在读证明与完整成绩单？
+    fail_hint: 请从学校获取盖章的成绩单与毕业证，并确认学校名称与 CAS 信息一致。
+  - id: chk-st-11
+    label: 课程衔接合理
+    ask: 学术背景与所申请课程是否衔接合理（如预科升本科、本科升硕士）？
+    fail_hint: 如存在明显不衔接，建议准备学习动机说明，解释为何选择该课程。
+- id: doc-st-tb
+  name: 肺结核检测证明（TB test）
+  type: medical_certificate
+  required: true
+  notes: 中国公民赴英学习超过 6 个月须在指定机构做肺结核检测；曾长期居住英国者可能豁免，具体以官网为准。
+  checks:
+  - id: chk-st-12
+    label: 指定机构检测
+    ask: 肺结核检测是否在英国内政部认可的指定医疗机构完成？
+    fail_hint: 请务必预约内政部认可名单内的检测机构，非指定机构的报告无效。
+  - id: chk-st-13
+    label: 报告有效期
+    ask: 检测报告是否在递交申请前 6 个月内出具？
+    fail_hint: 报告超过 6 个月需重新检测，请合理安排检测时间。
+- id: doc-st-atas
+  name: ATAS 证明（如专业涉及敏感科技领域）
+  type: atas_certificate
+  required: false
+  notes: 仅当课程涉及部分科学、工程与技术类敏感领域时需要，请以 CAS/院校通知为准。
+  checks:
+  - id: chk-st-14
+    label: 是否需要 ATAS
+    ask: 课程专业是否涉及需要 ATAS 的敏感科技领域（以院校/CAS 通知为准）？
+    fail_hint: 若课程涉及敏感领域但未申请 ATAS，签证会被拒；请先向院校确认是否需要。
+  - id: chk-st-15
+    label: ATAS 信息一致
+    ask: ATAS 证书上的课程与院校信息是否与 CAS 一致，且仍在有效期内？
+    fail_hint: ATAS 申请周期较长（通常 4-8 周），请尽早申请并核对证书信息。
 faq:
-  - q: "学生签证费多少？IHS 移民健康附加费怎么算？"
-    a: "境外申请学生签证费约 490 英镑（2025 年标准，以官网为准）；IHS 按课程时长计算，约 776 英镑/年，递交申请时在线缴纳，缴费后享有 NHS 医疗服务。"
-    keywords: [签证费, 费用, IHS, 医疗, 多少钱, fee]
-  - q: "学生签证处理需要多久？"
-    a: "标准服务通常 3 周内出结果；可选购优先服务（5 个工作日）或超级优先服务（1 个工作日，视开放情况），需额外付费。"
-    keywords: [处理, 时间, 多久, 出签, 加急, processing]
-  - q: "CAS 有效期是多久？"
-    a: "CAS 由院校签发，通常自签发之日起 6 个月内有效，须在有效期内完成签证递交；过期需联系院校重新签发。"
-    keywords: [CAS, 有效期, 过期, 期限]
-  - q: "可以提前多久入境英国？"
-    a: "课程超过 6 个月可提前最多 1 个月入境，课程短于 6 个月可提前最多 7 天入境；请据此安排机票与住宿。"
-    keywords: [入境, 提前, 出发, 时间, 开学, arrive]
-  - q: "学生签证可以打工吗？"
-    a: "本科及以上全日制学生学期内每周可工作 20 小时，假期可全职；语言班等短期课程限制更严。禁止从事自雇、职业运动员等特定工作。"
-    keywords: [打工, 兼职, 工作, 限制, 小时, work]
-
+- q: 学生签证费多少？IHS 移民健康附加费怎么算？
+  a: 境外申请学生签证费约 490 英镑（2025 年标准，以官网为准）；IHS 按课程时长计算，约 776 英镑/年，递交申请时在线缴纳，缴费后享有 NHS
+    医疗服务。
+  keywords:
+  - 签证费
+  - 费用
+  - IHS
+  - 医疗
+  - 多少钱
+  - fee
+- q: 学生签证处理需要多久？
+  a: 标准服务通常 3 周内出结果；可选购优先服务（5 个工作日）或超级优先服务（1 个工作日，视开放情况），需额外付费。
+  keywords:
+  - 处理
+  - 时间
+  - 多久
+  - 出签
+  - 加急
+  - processing
+- q: CAS 有效期是多久？
+  a: CAS 由院校签发，通常自签发之日起 6 个月内有效，须在有效期内完成签证递交；过期需联系院校重新签发。
+  keywords:
+  - CAS
+  - 有效期
+  - 过期
+  - 期限
+- q: 可以提前多久入境英国？
+  a: 课程超过 6 个月可提前最多 1 个月入境，课程短于 6 个月可提前最多 7 天入境；请据此安排机票与住宿。
+  keywords:
+  - 入境
+  - 提前
+  - 出发
+  - 时间
+  - 开学
+  - arrive
+- q: 学生签证可以打工吗？
+  a: 本科及以上全日制学生学期内每周可工作 20 小时，假期可全职；语言班等短期课程限制更严。禁止从事自雇、职业运动员等特定工作。
+  keywords:
+  - 打工
+  - 兼职
+  - 工作
+  - 限制
+  - 小时
+  - work
 risk_flags:
-  - id: rf-st-01
-    condition: "资金未连续存满 28 天即递交申请"
-    note: "存期不足是学生签证最常见拒签原因，请务必确认流水覆盖完整 28 天后再递交。"
-  - id: rf-st-02
-    condition: "CAS 过期或信息与申请材料不一致"
-    note: "请核对 CAS 有效期、姓名拼写、课程与学费信息，发现问题立即联系院校更正。"
-  - id: rf-st-03
-    condition: "存款来源不清（临期大额转入）"
-    note: "需准备资金来源说明（如父母资助、奖学金、工资积蓄），避免被质疑为临时借资。"
-  - id: rf-st-04
-    condition: "英语成绩低于 CAS 要求或考试类型不符"
-    note: "请严格按 CAS 标注的语言要求备考，确认考试类型为院校认可的 UKVI SELT 或同等考试。"
+- id: rf-st-01
+  condition: 资金未连续存满 28 天即递交申请
+  note: 存期不足是学生签证最常见拒签原因，请务必确认流水覆盖完整 28 天后再递交。
+- id: rf-st-02
+  condition: CAS 过期或信息与申请材料不一致
+  note: 请核对 CAS 有效期、姓名拼写、课程与学费信息，发现问题立即联系院校更正。
+- id: rf-st-03
+  condition: 存款来源不清（临期大额转入）
+  note: 需准备资金来源说明（如父母资助、奖学金、工资积蓄），避免被质疑为临时借资。
+- id: rf-st-04
+  condition: 英语成绩低于 CAS 要求或考试类型不符
+  note: 请严格按 CAS 标注的语言要求备考，确认考试类型为院校认可的 UKVI SELT 或同等考试。
+sources:
+- url: https://www.gov.uk/student-visa
+  title: Student visa - overview
+  retrieved_at: '2026-08-21'
+  review_interval_days: 90
+- url: https://www.gov.uk/student-visa/eligibility
+  title: Student visa - eligibility
+  retrieved_at: '2026-08-21'
+  review_interval_days: 90
+- url: https://www.gov.uk/student-visa/money
+  title: Student visa - money you need
+  retrieved_at: '2026-08-21'
+  review_interval_days: 90

@@ -1,0 +1,27 @@
+# UK Visa Agent 配置文件示例。
+# 使用方式：复制为 config.yaml（已被 .gitignore 排除，不会误提交密钥）后按需修改。
+# 优先级：内置默认值 < config.yaml < 环境变量（LLM_API_KEY / WHATSAPP_TOKEN 等）。
+
+llm:
+  provider: stub          # stub（无 key 确定性实现）| openai | deepseek | 其他 OpenAI 兼容端点
+  api_key: ""             # 例如 sk-xxxx（也可用环境变量 LLM_API_KEY）
+  base_url: ""            # 例如 https://api.deepseek.com（deepseek 会自动补默认地址）
+  model: ""               # 例如 deepseek-chat / gpt-4o-mini
+  temperature: 0.3
+  max_tokens: 800
+
+whatsapp:
+  token: ""               # WHATSAPP_TOKEN
+  phone_number_id: ""     # WHATSAPP_PHONE_NUMBER_ID
+  verify_token: ""        # WHATSAPP_VERIFY_TOKEN（webhook 订阅校验）
+  app_secret: ""          # WHATSAPP_APP_SECRET（配置后 webhook POST 强制 HMAC 签名校验）
+
+server:
+  host: "127.0.0.1"       # 默认仅本机；对外暴露需显式修改
+  port: 8000
+  api_token: ""           # 可选：配置后 /api/* 需要 Authorization: Bearer <token>
+
+paths:
+  db: "data/sessions.db"
+  knowledge: ""           # 空 = 使用仓库内置知识包目录
+  output: "output"

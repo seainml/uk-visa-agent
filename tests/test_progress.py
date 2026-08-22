@@ -61,3 +61,22 @@ def test_progress_no_category():
     p = build_progress(case, _kb())
     assert p["category"]["name"] == "未选择"
     assert p["stage"]["id"] == "profile"  # NEW 视为建档未开始
+
+
+def test_status_label_stage_aware():
+    """状态标注必须阶段感知：建档阶段不得显示"材料已齐"。"""
+    kb = _kb()
+    # 建档阶段（无材料）
+    c1 = Case(case_id="s1", contact_id="u", channel="t", visa_category="standard_visitor", stage=Stage.PROFILE)
+    label1 = build_progress(c1, kb)["status_label"]
+    assert "尚未开始" in label1 and "已齐" not in label1
+    # documents 阶段有缺口
+    c2 = Case(case_id="s2", contact_id="u", channel="t", visa_category="standard_visitor", stage=Stage.DOCUMENTS)
+    c2.ensure_document(DocumentItem(doc_id="doc-passport", name="有效护照", required=True))
+    label2 = build_progress(c2, kb)["status_label"]
+    assert "还差 1 份" in label2
+    # delivered 带缺口
+    c3 = Case(case_id="s3", contact_id="u", channel="t", visa_category="standard_visitor", stage=Stage.DELIVERED)
+    c3.ensure_document(DocumentItem(doc_id="doc-passport", name="有效护照", required=True))
+    label3 = build_progress(c3, kb)["status_label"]
+    assert "已交付报告" in label3 and "待补" in label3

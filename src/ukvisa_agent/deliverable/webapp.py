@@ -118,7 +118,7 @@ async function renderProgress() {
     $('progress').innerHTML =
       '<div><b>' + esc(p.category.name) + '</b> <span style="font-size:12px;color:#666">· 材料 ' + p.summary.docs_validated + '/' + p.summary.docs_total + '</span></div>' +
       '<div class="stage-bar">' + stages + '</div>' +
-      (gaps ? '<div style="color:#b45309;font-size:13px">⚠️ 还差 ' + gaps + ' 份必填材料</div>' : '<div style="color:#166534;font-size:13px">🎉 必填材料已齐</div>') +
+      '<div style="color:' + (p.summary.gaps ? '#b45309' : '#166534') + ';font-size:13px">' + esc(p.status_label || '') + '</div>' +
       '<div style="margin-top:8px">' + docs + '</div>';
     $('handoff-btn').disabled = p.human_handoff;
     $('handoff-btn').textContent = p.human_handoff ? '✅ 已转人工，顾问将联系您' : '👨‍⚖️ 需要人工顾问';

@@ -84,7 +84,7 @@ def build_progress(case: Case, kb: KnowledgeBase) -> dict[str, Any]:
     all_checks = [c for d in case.documents.values() for c in d.checks.values()]
     passed_checks = [c for c in all_checks if c.passed is True]
 
-    return {
+    progress = {
         "case_id": case.case_id,
         "contact_id": case.contact_id,
         "human_handoff": case.human_handoff,
@@ -103,8 +103,32 @@ def build_progress(case: Case, kb: KnowledgeBase) -> dict[str, Any]:
             "checks_passed": len(passed_checks),
             "gaps": len(required) - len(validated),
         },
+        "status_label": "",
         "report_path": case.report_path,
     }
+    progress["status_label"] = status_label(progress)
+    return progress
+
+
+def status_label(progress: dict[str, Any]) -> str:
+    """阶段感知的进度状态文案（避免未到材料阶段就显示"材料已齐"的误导）。
+
+    - profile/screening：材料收集尚未开始
+    - documents：还差 N 份 / 必填材料已齐
+    - review：等待确认 / 还差 N 份
+    - delivered：已交付报告（可含待补缺口）
+    """
+    stage = progress["stage"]["id"]
+    gaps = progress["summary"]["gaps"]
+    if stage in ("profile", "screening"):
+        return "📋 建档/筛查阶段，材料收集尚未开始"
+    if stage == "documents":
+        return "🎉 必填材料已齐，可进入确认" if gaps == 0 else f"⚠️ 还差 {gaps} 份必填材料"
+    if stage == "review":
+        return "📋 材料已齐，等待您确认" if gaps == 0 else f"⚠️ 还差 {gaps} 份必填材料"
+    if stage == "delivered":
+        return "✅ 已交付申请就绪报告" if gaps == 0 else f"✅ 已交付报告（含 {gaps} 项待补缺口）"
+    return f"材料 {progress['summary']['docs_validated']}/{progress['summary']['docs_total']}"
 
 
 def render_text(progress: dict[str, Any]) -> str:
@@ -124,6 +148,7 @@ def render_text(progress: dict[str, Any]) -> str:
     # 材料状态
     lines.append(f"  材料进度：{progress['summary']['docs_validated']}/{progress['summary']['docs_total']} 校验通过"
                  f"（校验项 {progress['summary']['checks_passed']}/{progress['summary']['checks_total']}）")
+    lines.append(f"  {status_label(progress)}")
     for d in progress["documents"]:
         req = "必" if d["required"] else "选"
         check_str = ""
@@ -172,6 +197,13 @@ def render_html(progress: dict[str, Any]) -> str:
         )
 
     s = progress["summary"]
+    label = status_label(progress)
+    if "还差" in label or "待补" in label:
+        label_html = f'<span style="color:#e53935">{label}</span>'
+    elif "已交付" in label:
+        label_html = f'<span style="color:#166534">{label}</span>'
+    else:
+        label_html = label
     return f"""<!doctype html><html lang="zh"><head><meta charset="utf-8">
 <title>办理进度 — {progress['category']['name']}</title></head>
 <body style="font-family:-apple-system,'PingFang SC',sans-serif;max-width:820px;margin:24px auto;color:#333">
@@ -181,7 +213,7 @@ def render_html(progress: dict[str, Any]) -> str:
 <div style="display:flex;flex-wrap:wrap;margin:16px 0">{''.join(stage_boxes)}</div>
 <div style="background:#fafafa;border-radius:8px;padding:12px 16px;margin-bottom:16px">
 材料 <b>{s['docs_validated']}/{s['docs_total']}</b> 校验通过 · 校验项 <b>{s['checks_passed']}/{s['checks_total']}</b>
-{' · <span style="color:#e53935">⚠️ 还缺 ' + str(s['gaps']) + ' 份必填材料</span>' if s['gaps'] else ' · 🎉 材料已齐'}
+ · {label_html}
 </div>
 <table style="width:100%;border-collapse:collapse">
 <tr style="background:#eee"><th style="padding:6px">材料</th><th>状态</th><th>校验</th></tr>

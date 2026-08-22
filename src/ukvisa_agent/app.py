@@ -251,6 +251,9 @@ def main(argv: list[str] | None = None) -> int:
 
     app = create_app(cfg=cfg)
     logger.info("启动 ukva-server: host=%s port=%s provider=%s", host, port, cfg.llm.provider)
+    if cfg.llm.provider in ("stub", ""):
+        logger.info("提示：当前为确定性引擎。接入真实 LLM 聊天：uv run ukva-server --config config.yaml")
+    logger.info("页面入口：/app（客户） /console（客服） /progress/<contact>（进度）")
     uvicorn.run(app, host=host, port=port)
     return 0
 

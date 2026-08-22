@@ -166,7 +166,7 @@ async function openCase(contact, silent) {
     <div class="pending-item">${dd.mark} <b>${esc(dd.name)}</b>
       <span class="status" style="background:${dd.status==='invalid'?'#fee2e2;color:#b91c1c':'#fef3c7;color:#92400e'}">${dd.status==='invalid'?'不合格需重做':'待提供'}</span>
       ${dd.failed_checks.length?`<span style="font-size:12px;color:#b91c1c">未过: ${dd.failed_checks.map(esc).join(', ')}</span>`:''}
-    </div>`).join('') : '<div style="color:#166534">🎉 必填材料已齐</div>';
+    </div>`).join('') : '<div style="color:#166534">' + esc(p.status_label||'🎉 必填材料已齐') + '</div>';
   $('detail').innerHTML = `
     <div class="card"><h2>${esc(p.category.name||'未选择类别')} · ${esc(p.contact_id)}</h2>
       <div class="stage-bar">${stageBoxes}</div>

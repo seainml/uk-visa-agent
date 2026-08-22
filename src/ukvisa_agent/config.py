@@ -171,19 +171,22 @@ def make_agent_factory(cfg: Config, kb):
     """根据配置返回 AgentCore 可用的 provider_factory（已绑定 knowledge）。
 
     - provider=stub → 确定性实现（无需 API key，CI/本地默认）
-    - provider=openai/deepseek/其他 → OpenAI 兼容端点（base_url 可指向 DeepSeek 等）
+    - provider=openai/deepseek/其他 → HybridProvider：确定性状态机推进
+      （stub 决策）+ LLM 话术润色。LLM 不参与状态决策，从架构上避免
+      "模型工具调用不稳定导致流程卡住"（见 docs/llm-testing.md）。
     """
-    from ukvisa_agent.agent.core import openai_factory, stub_factory
+    from ukvisa_agent.agent.core import stub_factory
 
     if cfg.llm.provider in ("stub", ""):
         return stub_factory(kb)
+    from ukvisa_agent.llm.hybrid_provider import hybrid_factory
     from ukvisa_agent.llm.openai_provider import OpenAIProvider
 
-    provider = OpenAIProvider(
+    llm_provider = OpenAIProvider(
         api_key=cfg.llm.api_key,
         base_url=cfg.llm.effective_base_url() or None,
         model=cfg.llm.model or None,
         temperature=cfg.llm.temperature,
         max_tokens=cfg.llm.max_tokens,
     )
-    return openai_factory(provider)
+    return hybrid_factory(stub_factory(kb), llm_provider)

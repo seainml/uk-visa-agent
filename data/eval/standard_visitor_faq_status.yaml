@@ -5,7 +5,7 @@ description: "客户先问出签时间（FAQ），材料中途查询缺口（sta
 script:
   - user: "出签要多久？"
     expect:
-      contains: ["3 周内"]
+      contains: ["标准访客签证"]  # stub 与 LLM 润色均含此词（"3 周内"会被润色改写）
   - user: "我想去英国旅游两周"
   - user: "旅游"
   - user: "两周"

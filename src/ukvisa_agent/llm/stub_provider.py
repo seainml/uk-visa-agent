@@ -32,6 +32,13 @@ _MONTH_NAMES = {
 _SEASON_MONTHS = {"春": 3, "夏": 6, "秋": 9, "冬": 12}
 
 
+def _last_user_text(messages: list[dict[str, Any]]) -> str:
+    for m in reversed(messages):
+        if m.get("role") == "user":
+            return m.get("text") or m.get("content") or ""
+    return ""
+
+
 def _month_of(text: str) -> int | None:
     """从自由文本中启发式提取月份（1-12）；无法识别返回 None。
 
@@ -121,12 +128,15 @@ class StubProvider:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
     ) -> LLMResult:
-        user_text = ""
-        for m in reversed(messages):
-            if m.get("role") == "user":
-                user_text = m.get("text") or m.get("content") or ""
-                break
+        user_text = _last_user_text(messages)
         return LLMResult(text=self._decide(user_text), tool_calls=None)
+
+    def decide_text(self, user_text: str) -> str:
+        """公开决策入口：确定性推进（内部执行工具更新状态）并返回回复草稿。
+
+        供 HybridProvider 使用：状态机推进由 stub 保证，LLM 只润色话术。
+        """
+        return self._decide(user_text)
 
     # ---- 工具执行（复用与真实 LLM 相同的工具实现） ----
     def _exec(self, name: str, args: dict[str, Any]) -> str:

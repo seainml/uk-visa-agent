@@ -391,3 +391,76 @@ def test_profile_rejects_past_travel_date(manager):
     # 纠正后再记录
     reply = _say(manager, "哦对，改到12月")
     assert "travel_dates" in _case(manager).profile
+
+
+# ---------- HybridProvider：确定性推进 + LLM 润色 ----------
+
+class FakePolishLLM:
+    """模拟润色 LLM：只返回固定润色文本。"""
+
+    def generate(self, system, messages, tools):
+        from ukvisa_agent.llm.base import LLMResult
+
+        return LLMResult(text="好的，我们来聊聊您的签证需求。")
+
+    def __init__(self):
+        self.calls = 0
+        self.last_system = ""
+
+    def generate(self, system, messages, tools):  # noqa: F811
+        from ukvisa_agent.llm.base import LLMResult
+
+        self.calls += 1
+        self.last_system = system
+        return LLMResult(text="好的，我们来聊聊您的签证需求。")
+
+
+def test_hybrid_provider_progresses_deterministically():
+    """Hybrid：stub 保证推进（选类别→建档），LLM 只润色话术。"""
+    from ukvisa_agent.llm.hybrid_provider import HybridProvider
+    from ukvisa_agent.llm.stub_provider import StubProvider
+
+    kb = load_knowledge_base(default_knowledge_dir())
+    case = Case(case_id="hy", contact_id="h", channel="t")
+    polish = FakePolishLLM()
+    hybrid = HybridProvider(stub=StubProvider(kb, case), llm=polish)
+
+    r1 = hybrid.generate("sys", [{"role": "user", "content": "我想申请去英国旅游两周"}], [])
+    assert case.visa_category == "standard_visitor"  # 推进由 stub 保证
+    assert case.stage == Stage.PROFILE
+    assert r1.text.startswith("好的，我们来聊聊您的签证需求。")  # 话术为 LLM 润色
+    assert r1.text.endswith("？")  # 且补回了草稿末尾的推进问题
+
+    hybrid.generate("sys", [{"role": "user", "content": "旅游观光"}], [])
+    assert case.profile.get("purpose") == "旅游观光"  # 逐字段推进
+
+
+def test_hybrid_polish_leak_falls_back_to_draft():
+    """润色泄漏元评论（"润色/草稿"等）→ 回退草稿原文，流程不中断。"""
+    from ukvisa_agent.llm.hybrid_provider import HybridProvider
+    from ukvisa_agent.llm.stub_provider import StubProvider
+
+    class LeakyLLM:
+        def generate(self, system, messages, tools):
+            from ukvisa_agent.llm.base import LLMResult
+
+            return LLMResult(text="根据您的要求，我润色如下：好的，已记录。")
+
+    kb = load_knowledge_base(default_knowledge_dir())
+    case = Case(case_id="hy2", contact_id="h", channel="t")
+    hybrid = HybridProvider(stub=StubProvider(kb, case), llm=LeakyLLM())
+    r = hybrid.generate("sys", [{"role": "user", "content": "你好"}], [])
+    assert "润色" not in r.text  # 已回退草稿
+    assert "签证" in r.text
+
+
+def test_hybrid_keeps_trailing_question():
+    """润色丢失草稿末尾问题 → 自动补回，避免客户下条消息错位记录。"""
+    from ukvisa_agent.llm.hybrid_provider import _ensure_trailing_question
+
+    draft = "好的，已记录。请问学校什么时候开学（课程开始日期）？"
+    out = _ensure_trailing_question(draft, "好的，收到。")
+    assert "学校什么时候开学" in out and out.endswith("？")
+    # 润色已含问句则不动
+    out2 = _ensure_trailing_question(draft, "好的，您这门课几月开学呢？")
+    assert out2 == "好的，您这门课几月开学呢？"

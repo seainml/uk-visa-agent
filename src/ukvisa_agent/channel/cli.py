@@ -15,7 +15,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from ..agent.core import AgentCore, openai_factory, stub_factory
+from ..agent.core import AgentCore, stub_factory
 from ..config import load_config, make_agent_factory
 from ..knowledge.feedback import audit_feedback, export_feedback, ingest_feedback, load_feedback
 from ..knowledge.loader import default_knowledge_dir, load_knowledge_base
@@ -40,13 +40,14 @@ def _build_manager(knowledge_dir: str, db_path: str, provider: str) -> Conversat
     if provider == "stub":
         factory = stub_factory(kb)
     else:
+        # LLM 路径统一走 Hybrid：确定性状态机推进 + LLM 话术润色
+        from ..llm.hybrid_provider import hybrid_factory
         from ..llm.openai_provider import OpenAIProvider
 
         provider_cfg = {"deepseek": ("https://api.deepseek.com", "deepseek-chat")}
         base_url, model = provider_cfg.get(provider, (None, None))
-        factory = openai_factory(
-            OpenAIProvider(base_url=base_url, model=model)
-        )
+        llm = OpenAIProvider(base_url=base_url, model=model)
+        factory = hybrid_factory(stub_factory(kb), llm)
     return ConversationManager(agent=AgentCore(provider_factory=factory, knowledge=kb), store=store)
 
 

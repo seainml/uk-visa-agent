@@ -180,9 +180,36 @@ def evaluate_risks(case: Case, kb: KnowledgeBase) -> list[str]:
             hit = any_failed_in("住房")
         elif any(k in cond for k in ("学历", "技能")):
             hit = any_failed_in("学历", "技能")
+        elif any(k in cond for k in ("入境", "开学", "入境时间")):
+            # 入境时间与开学时间间隔过大（学生签证：课程>6个月最多提前1个月）
+            entry_m = _month_of(str(profile.get("st-entry-date", "")))
+            term_m = _month_of(str(profile.get("st-term-start", "")))
+            if entry_m and term_m:
+                gap = (term_m - entry_m) % 12
+                hit = gap > 1
         if hit and flag.note not in risks:
             risks.append(flag.note)
     return risks
+
+
+_MONTH_NAMES = {
+    "一月": 1, "二月": 2, "三月": 3, "四月": 4, "五月": 5, "六月": 6,
+    "七月": 7, "八月": 8, "九月": 9, "十月": 10, "十一月": 11, "十二月": 12,
+    "1月": 1, "2月": 2, "3月": 3, "4月": 4, "5月": 5, "6月": 6,
+    "7月": 7, "8月": 8, "9月": 9, "10月": 10, "11月": 11, "12月": 12,
+}
+_SEASON_MONTHS = {"春": 3, "夏": 6, "秋": 9, "冬": 12}
+
+
+def _month_of(text: str) -> int | None:
+    """从自由文本中启发式提取月份（1-12）；无法识别返回 None。"""
+    for name, m in _MONTH_NAMES.items():
+        if name in text:
+            return m
+    for season, m in _SEASON_MONTHS.items():
+        if season in text:
+            return m
+    return None
 
 
 def _human_readable_risks(case: Case, kb: KnowledgeBase) -> list[str]:

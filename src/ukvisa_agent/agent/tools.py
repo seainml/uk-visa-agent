@@ -185,10 +185,21 @@ def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) ->
         category_id = str(args["category_id"])
         kb.get(category_id)  # 校验存在
         if case.visa_category == category_id:
-            # 幂等：类别已选择时给出明确指引，避免 LLM 每轮重复选择
+            # 幂等：类别已选择时给出「下一步精确指令」，避免 LLM 每轮重复选择
             pkg = kb.get(category_id)
             if case.stage == Stage.PROFILE:
-                next_hint = "进入建档阶段，按 profile_fields 顺序提问。"
+                unfilled = next((f for f in pkg.profile_fields if f.id not in case.profile), None)
+                if unfilled is not None:
+                    next_hint = (
+                        f"下一步：请调用 update_profile(field='{unfilled.id}', value=客户回答) "
+                        f"记录该字段，并向客户提问：「{unfilled.ask}」。一次只推进一个字段。"
+                    )
+                else:
+                    next_hint = "建档字段已齐，请调用 set_stage(stage='screening') 进入资格筛查。"
+            elif case.stage == Stage.SCREENING:
+                next_hint = "请按 eligibility 顺序用 set_eligibility 记录客户确认结果。"
+            elif case.stage == Stage.DOCUMENTS:
+                next_hint = "请用 request_document 请求下一份材料，客户确认后 update_document + record_check 校验。"
             else:
                 next_hint = f"继续当前阶段（{case.stage.value}）的工作。"
             return f"类别已是 {pkg.name}，无需重复选择。{next_hint}"

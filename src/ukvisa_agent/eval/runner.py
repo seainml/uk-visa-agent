@@ -86,6 +86,11 @@ def _run_case(case: EvalCase, factory, kb, strict: bool = True) -> CaseResult:
         if got != want:
             failures.append(f"校验 {check_id}: 期望 {want}，实际 {got}")
 
+    for rule_id, want in (expect.get("eligibility") or {}).items():
+        got = case_obj.eligibility.get(rule_id)
+        if got != want:
+            failures.append(f"资格 {rule_id}: 期望 {want}，实际 {got}")
+
     if strict:
         for k, want in (expect.get("profile") or {}).items():
             got = case_obj.profile.get(k)

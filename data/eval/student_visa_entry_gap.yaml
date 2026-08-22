@@ -1,0 +1,59 @@
+# 学生签证 — 入境时间风险：9 月入境但春季开学（间隔过大，超过提前入境限制）
+id: student_visa_entry_gap
+category: student_visa
+description: "客户计划 9 月入境、春季才开学，资格筛查应识别入境间隔风险并记录"
+script:
+  - user: "我想申请去英国读硕士"
+  - user: "伦敦大学学院"
+  - user: "已获得"
+  - user: "硕士"
+  - user: "学费加住宿一年大概四万英镑"
+  - user: "存了四十五万人民币，存了三个月"
+  - user: "雅思 6.5"
+  - user: "无签证，第一次申请"
+    expect:
+      contains: ["入境"]
+  - user: "九月份入境"
+  - user: "春季才开学"
+    expect:
+      contains: ["资格"]
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "不符合，间隔四个月"
+    expect:
+      contains: ["提前", "入境"]
+  - user: "有"
+  - user: "是"
+  - user: "有"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "够"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "是"
+  - user: "确认"
+final_expect:
+  stage: delivered
+  eligibility:
+    el-st-06: false
+  documents:
+    doc-st-passport: validated
+    doc-st-cas: validated
+    doc-st-funds: validated
+    doc-st-english: validated
+    doc-st-academic: validated
+    doc-st-tb: validated
+  report_contains: ["入境", "提前"]

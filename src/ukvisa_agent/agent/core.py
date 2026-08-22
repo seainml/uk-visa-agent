@@ -61,6 +61,8 @@ class AgentCore:
         # 工具循环保护：同一工具+参数在本轮连续重复 ≥3 次 → 强制出文本，防止 LLM 卡死在工具调用
         last_call: tuple | None = None
         repeat_count = 0
+        state_before = _state_fingerprint(case)
+        executed_any = False
 
         for iteration in range(self.max_iterations):
             if on_step:
@@ -109,16 +111,71 @@ class AgentCore:
                     output = execute_tool(case, self.knowledge, tc)
                     messages.append({"role": "tool", "tool_call_id": tc.id, "content": output})
                     executed = True
+                    executed_any = True
             if result.text:
                 replies.append(result.text)
                 break
             if not executed:
                 break
 
+        # 纠偏兜底：LLM 声称"已记录/已登记"但状态未变化（没调用工具）→ 重试一次
+        if replies and not executed_any and _claims_recording(replies) and _state_fingerprint(case) == state_before:
+            nudge = (
+                "\n\n[系统纠偏] 你声称已记录/已登记客户信息，但系统状态没有更新——本轮没有任何工具调用。"
+                "请立即调用对应工具（update_profile / set_eligibility / record_check / update_document 等）完成记录，"
+                "然后再回复客户并继续提问下一个问题。"
+            )
+            if on_step:
+                on_step({"type": "retry", "reason": "claimed-recording-without-tool-call"})
+            result = provider.generate(system + nudge, messages, self._tools)
+            if result.tool_calls:
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": tc.id,
+                                "type": "function",
+                                "function": {
+                                    "name": tc.name,
+                                    "arguments": json.dumps(tc.arguments, ensure_ascii=False),
+                                },
+                            }
+                            for tc in result.tool_calls
+                        ],
+                    }
+                )
+                for tc in result.tool_calls:
+                    if on_step:
+                        on_step({"type": "tool", "tool": tc.name, "args": tc.arguments})
+                    output = execute_tool(case, self.knowledge, tc)
+                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": output})
+            if result.text:
+                replies = [result.text]  # 以纠偏后的回复为准
+
         if replies:
             case.messages.append(Message(role=Role.ASSISTANT, text="\n\n".join(replies)))
             case.touch()
         return replies
+
+
+_STATE_FIELDS = ("profile", "documents", "eligibility", "stage", "risks", "human_handoff", "pending")
+_CLAIM_WORDS = ("记录", "登记", "已记录", "已登记", "记下", "确认收到", "我记一下")
+
+
+def _state_fingerprint(case: Case) -> str:
+    return json.dumps(
+        {k: getattr(case, k) for k in _STATE_FIELDS},
+        default=str,
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+
+
+def _claims_recording(replies: list[str]) -> bool:
+    text = "".join(replies)
+    return any(w in text for w in _CLAIM_WORDS)
 
 
 def stub_factory(knowledge: KnowledgeBase):

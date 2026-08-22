@@ -1,10 +1,14 @@
 schema_version: 1
 id: student_visa
 name: 学生签证（Student Visa）
-version: 1.1.0
+version: 1.2.0
 last_reviewed: 2026-08-01
 review_status: reviewed
 changelog:
+- version: 1.2.0
+  date: '2026-08-22'
+  change: 新增入境时间合规规则（el-st-06）与入境间隔风险（rf-st-05），profile 增加入境/开学日期字段
+  author: knowledge-team
 - version: 1.1.0
   date: '2026-08-21'
   change: 新增 gov.uk 官方条款来源（纳入参考库与复审策略）
@@ -56,6 +60,10 @@ profile_fields:
   - 持英国签证（其他类型）
   - 曾有拒签记录
   - 其他
+- id: st-entry-date
+  ask: 您计划哪天入境英国？
+- id: st-term-start
+  ask: 学校什么时候开学（课程开始日期）？
 eligibility:
 - id: el-st-01
   question: 有效 CAS
@@ -77,6 +85,10 @@ eligibility:
   question: 学习真实性
   accept: 学习计划真实、课程为全日制，且有合理的能力与动机完成学业
   fail_hint: 签证官会评估学习真实性，建议准备学习计划说明与职业规划等辅助材料。
+- id: el-st-06
+  question: 入境时间合规
+  accept: 入境时间符合规定：课程超过 6 个月可提前最多 1 个月入境；课程 ≤6 个月可提前最多 7 天
+  fail_hint: 提前入境时间超过规定会被拒绝入境或被质疑签证用途。若 9 月入境但春季才开学，间隔达 4-5 个月，超出允许范围，建议改签机票或确认课程是否允许更早入境。
 required_documents:
 - id: doc-st-passport
   name: 有效护照
@@ -238,6 +250,9 @@ risk_flags:
 - id: rf-st-04
   condition: 英语成绩低于 CAS 要求或考试类型不符
   note: 请严格按 CAS 标注的语言要求备考，确认考试类型为院校认可的 UKVI SELT 或同等考试。
+- id: rf-st-05
+  condition: 计划入境时间与开学时间间隔过大（超过签证允许的提前入境期）
+  note: 学生签证允许提前入境时间有限（课程>6个月最多1个月），入境与开学间隔过大可能导致拒签或被拒绝入境，请调整行程或与院校确认。
 sources:
 - url: https://www.gov.uk/student-visa
   title: Student visa - overview

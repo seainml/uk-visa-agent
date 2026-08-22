@@ -193,7 +193,8 @@ class StubProvider:
         next_rule = self._first_unanswered_eligibility(rule_id)
         if next_rule is None:
             case.pending = None
-            return self._to_documents()
+            # 保留本条 fail_hint（若未通过），再进入材料阶段
+            return reply + " " + self._to_documents()
         case.pending = {"action": "ask_eligibility", "rule_id": next_rule.id}
         return reply + f" {next_rule.question}？{next_rule.accept}，您符合吗？"
 

@@ -12,7 +12,12 @@ script:
   - user: "雅思 6.5"
   - user: "无签证"
     expect:
+      contains: ["入境"]
+  - user: "开学前一个月入境"
+  - user: "十月开学"
+    expect:
       contains: ["资格"]
+  - user: "符合"
   - user: "符合"
   - user: "符合"
   - user: "符合"

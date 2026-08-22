@@ -122,7 +122,7 @@ h2{font-size:16px;margin:0 0 10px}
 .empty{color:#9ca3af;text-align:center;padding:30px}
 #thinking{color:#2563eb;font-size:13px;margin:6px 0;display:none}
 </style></head><body>
-<header><h1>🛎️ UK Visa 客服控制台</h1><span id="clock" style="font-size:12px"></span></header>
+<header><h1>🛎️ UK Visa 客服控制台</h1><span id="clock" style="font-size:12px"></span> <span id="engine" style="font-size:12px;color:#93c5fd"></span></header>
 <div id="layout">
   <div id="cases" class="card"><h2>客户列表</h2><div id="case-list"><div class="empty">加载中…</div></div></div>
   <div id="detail"><div class="empty" style="padding:60px">← 从左侧选择一个客户查看办理进度</div></div>
@@ -135,6 +135,7 @@ const esc = (s) => { const d=document.createElement('div'); d.textContent=s??'';
 async function loadCases(keepSelection) {
   const res = await fetch('/api/console/cases');
   const data = await res.json();
+  $('engine').textContent = data.provider === 'stub' ? '引擎: 确定性(stub) ✅' : '引擎: ' + (data.provider||'?') + ' (LLM，工具调用可能不稳定)';
   const list = $('case-list');
   if (!data.cases.length) { list.innerHTML = '<div class="empty">暂无客户</div>'; return; }
   list.innerHTML = data.cases.map(c => `

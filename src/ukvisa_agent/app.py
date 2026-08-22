@@ -170,7 +170,10 @@ def create_app(
     def console_cases() -> dict[str, Any]:
         from .deliverable.console import case_summaries
 
-        return {"cases": case_summaries(store.list_cases(200), kb)}
+        return {
+            "provider": cfg.llm.provider,  # 让控制台显示当前对话引擎（stub=确定性 / deepseek=LLM）
+            "cases": case_summaries(store.list_cases(200), kb),
+        }
 
     @app.get("/api/console/{contact_id}")
     def console_case(contact_id: str) -> dict[str, Any]:

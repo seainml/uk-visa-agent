@@ -9,7 +9,7 @@ import pytest
 
 from ukvisa_agent.agent.core import AgentCore, stub_factory
 from ukvisa_agent.knowledge.loader import default_knowledge_dir, load_knowledge_base
-from ukvisa_agent.models import DocStatus, Stage
+from ukvisa_agent.models import Case, DocStatus, Stage
 from ukvisa_agent.orchestrator.manager import ConversationManager
 from ukvisa_agent.orchestrator.store import SessionStore
 
@@ -290,3 +290,72 @@ def test_human_handoff_mid_documents(manager):
     case = _case(manager)
     assert case.human_handoff is True
     assert case.visa_category == "standard_visitor"  # 进度保留
+
+
+# ---------- 学生入境时间风险识别（知识驱动） ----------
+
+def test_entry_gap_risk_detected():
+    """9 月入境 + 春季开学：资格筛查识别 el-st-06 未通过，报告含风险文案。"""
+    kb = load_knowledge_base(default_knowledge_dir())
+    store = SessionStore(":memory:")
+    manager = ConversationManager(AgentCore(provider_factory=stub_factory(kb), knowledge=kb), store=store)
+    turns = [
+        "我想申请去英国读硕士", "伦敦大学学院", "已获得", "硕士",
+        "学费加住宿一年四万英镑", "存了四十五万，三个月", "雅思 6.5", "无签证",
+        "九月份入境", "春季才开学",
+        "符合", "符合", "符合", "符合", "符合",
+        "不符合，间隔四个月",  # el-st-06
+        "有", "是", "有", "有", "是", "是",
+        "有", "是", "够", "是",
+        "有", "是", "是",
+        "有", "是", "是",
+        "有", "是", "是",
+        "确认",
+    ]
+    for t in turns:
+        manager.handle_message("entry-gap", t, channel="t")
+    case = manager.get_case("entry-gap", channel="t")
+    assert case.stage == Stage.DELIVERED
+    assert case.eligibility.get("el-st-06") is False
+    assert any("eligibility:el-st-06" in r for r in case.risks)
+    report = __import__("pathlib").Path(case.report_path).read_text(encoding="utf-8")
+    assert "提前入境" in report
+
+
+# ---------- 纠偏兜底：声称记录但未调工具 → 自动重试 ----------
+
+class ClaimNoToolProvider:
+    """模拟 LLM：声称"我记录一下"但从不调用工具（复现用户反馈的 bug）。"""
+
+    def __init__(self, fail_times: int = 1):
+        self.calls = 0
+        self.fail_times = fail_times
+
+    def generate(self, system, messages, tools):
+        self.calls += 1
+        from ukvisa_agent.llm.base import LLMResult
+
+        if self.calls <= self.fail_times:
+            return LLMResult(text="好的，CAS 已经获得了，让我记录一下。")
+        # 纠偏提示后：开始调用工具
+        assert "纠偏" in system or self.calls > self.fail_times + 1
+        return LLMResult(
+            text="好的，CAS 已记录。请问您课程类型是什么？",
+            tool_calls=[
+                __import__("ukvisa_agent.llm.base", fromlist=["ToolCall"]).ToolCall(
+                    id=f"tc-{self.calls}", name="update_profile", arguments={"field": "st-cas", "value": "已获得"}
+                )
+            ],
+        )
+
+
+def test_correction_guard_retries_when_claiming_record():
+    """LLM 声称"记录一下"但未调工具 → AgentCore 纠偏重试并完成状态更新。"""
+    kb = load_knowledge_base(default_knowledge_dir())
+    provider = ClaimNoToolProvider(fail_times=1)
+    agent = AgentCore(provider_factory=lambda case: provider, knowledge=kb)
+    case = Case(case_id="cg", contact_id="cg", channel="t", visa_category="student_visa", stage=Stage.PROFILE)
+    replies = agent.handle(case, "已获得")
+    assert provider.calls >= 2  # 触发了一次纠偏重试
+    assert case.profile.get("st-cas") == "已获得"  # 状态最终被记录
+    assert any("CAS" in r for r in replies)

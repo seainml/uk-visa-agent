@@ -64,3 +64,27 @@ llm:
 1. **生产环境**：LLM 路径建议使用 function calling 更强的模型（如 gpt-4o-mini 或 Claude），`config.yaml` 换 provider 即可；
 2. **当前默认**：`provider: stub` 为确定性可测路径（CI/eval 100%），保证服务质量底线；
 3. **继续演进**：工具结果消息给出"下一步指引"（如 select_category 幂等提示）可缓解循环；后续可引入结构化输出（JSON schema）约束 LLM 决策。
+
+## 5. 2026-08-22 追加修复与复测
+
+针对用户实测反馈（学生签证会话：CAS 记录后无下文；9 月入境春季开学未识别风险）：
+
+### 已实施的工程缓解（均有回归测试）
+
+1. **主动推进纪律（prompt）**：新增【主动推进】章节——每轮必须推进（先调工具记录再问下一个问题）、
+   禁止"我记录一下"而无工具调用、回复以问题结尾。
+2. **纠偏兜底（AgentCore）**：检测到回复声称"记录/登记"但本轮无工具调用且状态未变化时，
+   自动附加纠偏提示重试一次（`test_correction_guard_retries_when_claiming_record` 验证）。
+3. **工具结果携带下一步指令**：幂等 `select_category` 等工具返回当前阶段的具体下一步
+   （含字段名与问题原文），实测 DeepSeek 从"只重复 select_category"改善为"调用
+   update_profile 记录 CAS 并提问正确的下一字段"。
+4. **入境时间风险知识化**：student 知识包新增 `st-entry-date` / `st-term-start` 建档字段、
+   `el-st-06` 入境合规资格规则、`rf-st-05` 入境间隔风险 + 报告日期启发式
+   （`student_visa_entry_gap` eval 用例：9 月入境春季开学 → 资格未通过 + 报告含风险文案）。
+
+### 复测结论
+
+- 纠偏/知识路径（stub）100% 可复现：学生 9 月入境春季开学被系统性识别并写入报告；
+- DeepSeek 在"下一步指令"提示下开始正确调用 update_profile（此前从不调用），
+  但多轮工具协议仍不稳定（字段映射偶有错位），**生产建议不变：LLM 路径用更强
+  function-calling 模型，确定性保障走 stub**。

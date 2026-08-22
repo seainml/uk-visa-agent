@@ -38,6 +38,7 @@ uv run ukva-server --port 8000
 #   进度 JSON:  GET /api/cases/{contact}/progress
 #   进度页面:   GET /progress/{contact}
 #   客服控制台: GET /console        ← 本地交互前端（问题核心/阶段/待匹配/转人工）
+#   客户自助页面: GET /app          ← 网页咨询（不依赖 WhatsApp）+ 进度可见
 
 # 6. 知识治理
 uv run ukva-cli audit-official-sources   # gov.uk 来源复审审计

@@ -80,14 +80,21 @@ def create_app(
     async def api_auth(request: Request, call_next):
         """/api/* 可选 token 保护（配置 UKVA_API_TOKEN 后生效）。
 
-        例外：/api/console/* 是本地客服控制台的轮询接口（控制台本身仅本机可访问，
-        默认绑定 127.0.0.1），不套用 API token，避免浏览器端无法携带凭据。
+        豁免（客户自助前端 / 本地控制台依赖，浏览器无法携带凭据）：
+        - /api/console/*  客服控制台轮询接口
+        - /api/messages   客户交互入口（网页聊天）
+        - /api/meta       引擎信息
+        - /api/cases/*/progress  客户进度查询
+        其余 /api/*（如完整 case 数据）仍需 Bearer token。
         """
-        if (
-            request.url.path.startswith("/api")
-            and not request.url.path.startswith("/api/console")
-            and api_token
-        ):
+        path = request.url.path
+        exempt = (
+            path.startswith("/api/console")
+            or path.startswith("/api/messages")
+            or path.startswith("/api/meta")
+            or (path.startswith("/api/cases/") and path.endswith("/progress"))
+        )
+        if path.startswith("/api") and not exempt and api_token:
             auth = request.headers.get("Authorization", "")
             provided = auth[len("Bearer "):] if auth.startswith("Bearer ") else ""
             if not secrets.compare_digest(provided, api_token):
@@ -97,6 +104,19 @@ def create_app(
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok", "provider": provider}
+
+    @app.get("/api/meta")
+    def api_meta() -> dict[str, str]:
+        """客户自助页面用：当前顾问引擎信息。"""
+        return {"provider": cfg.llm.provider, "version": "0.1.0"}
+
+    # ---------- 客户自助前端 ----------
+    @app.get("/app")
+    def app_page() -> Response:
+        """客户自助页面：网页咨询 + 进度可见（不依赖 WhatsApp）。"""
+        from .deliverable.webapp import APP_PAGE
+
+        return Response(content=APP_PAGE, media_type="text/html")
 
     # ---------- WhatsApp webhook ----------
     @app.get("/webhook/whatsapp")

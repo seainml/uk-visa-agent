@@ -359,3 +359,35 @@ def test_correction_guard_retries_when_claiming_record():
     assert provider.calls >= 2  # 触发了一次纠偏重试
     assert case.profile.get("st-cas") == "已获得"  # 状态最终被记录
     assert any("CAS" in r for r in replies)
+
+
+# ---------- 时间纠错：过去日期 ----------
+
+def test_past_date_hint_detection():
+    import datetime
+
+    from ukvisa_agent.llm.stub_provider import past_date_hint
+
+    today = datetime.date(2026, 8, 15)  # 固定"现在"=2026年8月
+    assert past_date_hint("今年7月去", today) is not None      # 7月已过
+    assert past_date_hint("2024年7月", today) is not None      # 明确过去
+    assert past_date_hint("去年十月", today) is not None        # 去年
+    assert past_date_hint("下个月10号", today) is None          # 相对未来
+    assert past_date_hint("今年12月", today) is None            # 今年未来
+    assert past_date_hint("明年3月", today) is None             # 明年
+    assert past_date_hint("两周", today) is None                # 无日期线索
+
+
+def test_profile_rejects_past_travel_date(manager):
+    """客户说"今年7月去英国"（现在 8 月）→ 顾问先纠正，不记录错误日期。"""
+    reply = _say(manager, "我想今年7月去英国旅游")
+    # 类别选择后，建档先问 purpose；回答后 travel_dates 是日期字段
+    _say(manager, "旅游观光")
+    _say(manager, "两周")
+    reply = _say(manager, "今年7月")  # travel_dates 回答过去日期
+    assert "已经过去" in reply
+    case = _case(manager)
+    assert "travel_dates" not in case.profile  # 未记录错误值
+    # 纠正后再记录
+    reply = _say(manager, "哦对，改到12月")
+    assert "travel_dates" in _case(manager).profile

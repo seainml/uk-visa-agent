@@ -1,0 +1,41 @@
+# 标准访客签证 — 时间纠错：客户提供过去日期 → 先纠正再建档
+id: standard_visitor_past_date
+category: standard_visitor
+description: "客户给出 2024 年 7 月（已过去）的出行日期，顾问先纠错，客户更正为 12 月后正常建档"
+script:
+  - user: "我想去英国旅游"
+  - user: "旅游"
+  - user: "两周"
+  - user: "2024年7月"
+    expect:
+      contains: ["已经过去"]
+  - user: "哦对，改到12月"
+  - user: "在职员工"
+  - user: "科技公司"
+  - user: "两万"
+  - user: "第一次"
+  - user: "符合"
+  - user: "符合"
+  - user: "符合"
+  - user: "有"
+  - user: "是"
+  - user: "有"
+  - user: "是"
+  - user: "足够"
+  - user: "是"
+  - user: "有"
+  - user: "有"
+  - user: "相符"
+  - user: "有"
+  - user: "有"
+  - user: "确认"
+final_expect:
+  stage: delivered
+  documents:
+    doc-passport: validated
+    doc-finance: validated
+    doc-employment: validated
+    doc-itinerary: validated
+  profile:
+    travel_dates: "哦对，改到12月"
+  report_contains: ["材料清单", "校验通过"]

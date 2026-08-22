@@ -202,8 +202,11 @@ _SEASON_MONTHS = {"春": 3, "夏": 6, "秋": 9, "冬": 12}
 
 
 def _month_of(text: str) -> int | None:
-    """从自由文本中启发式提取月份（1-12）；无法识别返回 None。"""
-    for name, m in _MONTH_NAMES.items():
+    """从自由文本中启发式提取月份（1-12）；无法识别返回 None。
+
+    按名称长度降序匹配，避免"12月"被子串"2月"误命中。
+    """
+    for name, m in sorted(_MONTH_NAMES.items(), key=lambda kv: -len(kv[0])):
         if name in text:
             return m
     for season, m in _SEASON_MONTHS.items():

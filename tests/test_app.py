@@ -116,19 +116,20 @@ def test_webhook_signature_required_when_secret_set(tmp_path, monkeypatch):
 
 
 def test_api_token_middleware(tmp_path):
-    """配置 UKVA_API_TOKEN 后 /api/* 需要 Bearer token。"""
+    """配置 UKVA_API_TOKEN 后：客户自助端点豁免，敏感数据端点需 Bearer token。"""
     import os
 
     os.environ["UKVA_API_TOKEN"] = "s3cret"
     try:
         client = TestClient(create_app(provider="stub", db_path=str(tmp_path / "s.db")))
+        # 客户自助端点豁免（网页浏览器无法携带凭据）
         resp = client.post("/api/messages", json={"contact_id": "u", "text": "hi"})
-        assert resp.status_code == 401
-        resp = client.post(
-            "/api/messages",
-            json={"contact_id": "u", "text": "hi"},
-            headers={"Authorization": "Bearer s3cret"},
-        )
+        assert resp.status_code == 200
+        assert client.get("/api/meta").status_code == 200
+        assert client.get("/api/cases/u/progress").status_code == 200
+        # 敏感数据端点仍需 token
+        assert client.get("/api/cases/u").status_code == 401
+        resp = client.get("/api/cases/u", headers={"Authorization": "Bearer s3cret"})
         assert resp.status_code == 200
     finally:
         os.environ.pop("UKVA_API_TOKEN", None)

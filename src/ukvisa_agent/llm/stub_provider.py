@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import datetime as _dt
 import re
 from typing import Any
 
@@ -21,6 +22,66 @@ from ..llm.base import LLMResult, ToolCall
 from ..models import Case, DocStatus, Stage
 
 # ---------- 意图启发式 ----------
+
+_MONTH_NAMES = {
+    "一月": 1, "二月": 2, "三月": 3, "四月": 4, "五月": 5, "六月": 6,
+    "七月": 7, "八月": 8, "九月": 9, "十月": 10, "十一月": 11, "十二月": 12,
+    "1月": 1, "2月": 2, "3月": 3, "4月": 4, "5月": 5, "6月": 6,
+    "7月": 7, "8月": 8, "9月": 9, "10月": 10, "11月": 11, "12月": 12,
+}
+_SEASON_MONTHS = {"春": 3, "夏": 6, "秋": 9, "冬": 12}
+
+
+def _month_of(text: str) -> int | None:
+    """从自由文本中启发式提取月份（1-12）；无法识别返回 None。
+
+    注意按名称长度降序匹配，避免"12月"被子串"2月"误命中。
+    """
+    for name, m in sorted(_MONTH_NAMES.items(), key=lambda kv: -len(kv[0])):
+        if name in text:
+            return m
+    for season, m in _SEASON_MONTHS.items():
+        if season in text:
+            return m
+    return None
+
+
+def past_date_hint(text: str, today: _dt.date | None = None) -> str | None:
+    """检测文本中的明确过去日期（如现在 8 月却说"今年 7 月去"），返回纠错文案。
+
+    只在年份可判定时提示（显式年份 / "今年" / "去年"），避免误伤
+    "春季才开学"这类指向下一学年的表述；"下个月/下月/下个/明年"视为未来。
+    """
+    today = today or _dt.date.today()
+    t = text.strip()
+    if not t or any(k in t for k in ("下个月", "下月", "下个", "以后", "明年")):
+        return None
+    month = _month_of(t)
+    if month is None:
+        return None
+    year: int | None = None
+    m = re.search(r"(20\d{2})年", t)
+    if m:
+        year = int(m.group(1))
+    elif "去年" in t:
+        year = today.year - 1
+    elif "今年" in t:
+        year = today.year
+    if year is None:
+        return None  # 无明确年份（如裸"7月"），不判过去
+    if (year, month) < (today.year, today.month):
+        return (
+            f"⚠️ 您提到的 {year} 年 {month} 月已经过去了（现在是 {today.year} 年 {today.month} 月）。"
+            "请确认出行/入境日期是否正确？"
+        )
+    return None
+
+
+def is_date_field(field_id: str, ask: str) -> bool:
+    """判断建档字段是否为日期类字段（出行/入境/开学等）。"""
+    return any(k in field_id.lower() for k in ("date", "entry", "travel")) or any(
+        k in ask for k in ("日期", "入境", "出行", "什么时候")
+    )
 
 CATEGORY_KEYWORDS: dict[str, list[str]] = {
     "standard_visitor": ["旅游", "访客", "探亲", "度假", "standard", "visitor"],
@@ -151,6 +212,12 @@ class StubProvider:
             return field.ask
 
         field_id = pending["field"]
+        field_def = next((f for f in pkg.profile_fields if f.id == field_id), None)
+        # 时间纠错：日期类字段回答为过去时间（如 8 月说今年 7 月去）→ 不记录，请客户确认
+        if field_def is not None and is_date_field(field_def.id, field_def.ask):
+            hint = past_date_hint(t)
+            if hint:
+                return hint  # pending 保持当前字段，等客户纠正后再记录
         self._exec("update_profile", {"field": field_id, "value": t})
         next_field = self._first_unfilled(pkg, skip=field_id)
         if next_field is None:

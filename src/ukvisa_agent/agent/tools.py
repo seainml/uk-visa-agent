@@ -160,10 +160,26 @@ def execute_tool(case: Case, kb: KnowledgeBase, call: ToolCall) -> str:
 
 def _dispatch(case: Case, kb: KnowledgeBase, name: str, args: dict[str, Any]) -> str:
     if name == "search_knowledge":
-        items = kb.search_faq(str(args.get("query", "")), args.get("category"))
-        if not items:
+        query = str(args.get("query", ""))
+        category = args.get("category") or case.visa_category
+        # 1) FAQ 检索
+        items = kb.search_faq(query, category, top_k=2)
+        out = [f"Q: {i.q}\nA: {i.a}" for i in items]
+        # 2) 材料校验问题检索（prompt 精简后，校验阶段用此获取完整 ask 原文）
+        if category:
+            pkg = kb.get(category)
+            for d in pkg.required_documents:
+                doc_base = d.name.split("（")[0].split("(")[0].strip()  # 去括号的文档名
+                if doc_base in query or d.id in query or query in doc_base:
+                    checks = kb.merged_checks(category, d.id)
+                    if checks:
+                        lines = [f"材料 {d.name} 的校验问题："]
+                        lines.extend(f"- {c.id} {c.label}：{c.ask}" for c in checks)
+                        out.append("\n".join(lines))
+                    break
+        if not out:
             return "未找到相关条目。"
-        return "\n".join(f"Q: {i.q}\nA: {i.a}" for i in items)
+        return "\n\n".join(out)
 
     if name == "select_category":
         category_id = str(args["category_id"])

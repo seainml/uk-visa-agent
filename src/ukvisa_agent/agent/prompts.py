@@ -68,21 +68,28 @@ def _knowledge_context(case: Case, kb: KnowledgeBase) -> str:
         cats = "、".join(f"{p.id}（{p.name}）" for p in kb.categories())
         return f"【可选的签证类别】{cats}。客户未说明类别时，先询问客户目的，再调用 select_category 选择类别。"
     pkg = kb.get(case.visa_category)
-    lines = [f"【当前签证类别】{pkg.name}（id={pkg.id}，知识包版本 {pkg.version}，{pkg.last_reviewed} 复审）"]
+    lines = [f"【当前签证类别】{pkg.name}（id={pkg.id}，知识包版本 {pkg.version}）"]
     if pkg.summary:
         lines.append(f"概述：{pkg.summary.strip()}")
+    if pkg.profile_fields:
+        # 建档字段与提问原文（提问时必须原样使用）
+        fields = "；".join(f"{f.id}（{f.ask}）" for f in pkg.profile_fields)
+        lines.append(f"建档字段：{fields}")
     if pkg.eligibility:
         lines.append("资格筛查规则：")
         for e in pkg.eligibility:
             lines.append(f"- {e.question}：{e.accept}")
-    lines.append("材料清单（含校验项）：")
+    # 材料清单：只列名称与校验项标签，不嵌入完整 ask 文本（控制 prompt 大小、降低延迟）。
+    # 校验阶段先用 search_knowledge 查询该材料的校验问题原文。
+    lines.append("材料清单（校验项标签；完整问题请用 search_knowledge 查询）：")
     for d in pkg.required_documents:
         checks = kb.merged_checks(case.visa_category, d.id)
+        req = "必" if d.required else "选"
         if checks:
-            ch = "；".join(f"{c.label}（{c.ask}）" for c in checks)
-            lines.append(f"- {d.name} [{'必' if d.required else '选'}] {d.notes or ''} 校验：{ch}")
+            labels = "、".join(f"{c.id}:{c.label}" for c in checks)
+            lines.append(f"- {d.name}[{req}] 校验: {labels}")
         else:
-            lines.append(f"- {d.name} [{'必' if d.required else '选'}] {d.notes or ''}")
+            lines.append(f"- {d.name}[{req}]")
     return "\n".join(lines)
 
 

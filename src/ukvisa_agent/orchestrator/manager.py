@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 
 from ..agent.core import AgentCore
 from ..models import Case, Stage
@@ -24,8 +25,12 @@ class ConversationManager:
         text: str,
         channel: str = "whatsapp",
         attachments: list[str] | None = None,
+        on_step: Callable[[dict], None] | None = None,
     ) -> list[str]:
-        """处理一条入站消息，返回 agent 回复列表（调用方负责发送）。"""
+        """处理一条入站消息，返回 agent 回复列表（调用方负责发送）。
+
+        on_step: 透传给 AgentCore 的进度回调（"正在处理/工具执行"中间态）。
+        """
         case = self.store.find_by_contact(contact_id, channel)
         if case is None:
             case = Case(
@@ -34,7 +39,7 @@ class ConversationManager:
                 channel=channel,
                 stage=Stage.NEW,
             )
-        replies = self.agent.handle(case, text, attachments)
+        replies = self.agent.handle(case, text, attachments, on_step=on_step)
         self.store.save(case)
         return replies
 

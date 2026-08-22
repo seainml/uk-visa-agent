@@ -33,10 +33,11 @@ uv run ukva-eval
 cp config.example.yaml config.yaml   # 填写 llm.api_key 等
 uv run ukva-cli chat --config config.yaml
 
-# 5. 启动服务（webhook + JSON API + 进度可视化页面）
+# 5. 启动服务（webhook + JSON API + 进度可视化 + 客服控制台）
 uv run ukva-server --port 8000
 #   进度 JSON:  GET /api/cases/{contact}/progress
 #   进度页面:   GET /progress/{contact}
+#   客服控制台: GET /console        ← 本地交互前端（问题核心/阶段/待匹配/转人工）
 
 # 6. 知识治理
 uv run ukva-cli audit-official-sources   # gov.uk 来源复审审计

@@ -176,3 +176,32 @@ def test_webhook_parse_payload():
     assert len(msgs) == 1
     assert msgs[0].contact_id == "8613800000000"
     assert msgs[0].text == "你好"
+
+
+def test_console_endpoints(client):
+    """本地客服控制台：列表 / 详情（问题核心·待匹配） / 转人工 / 页面。"""
+    client.post("/api/messages", json={"contact_id": "c9", "text": "我想去英国旅游两周"})
+    client.post("/api/messages", json={"contact_id": "c9", "text": "旅游观光"})
+    # 列表
+    cases = client.get("/api/console/cases").json()["cases"]
+    assert any(c["contact_id"] == "c9" for c in cases)
+    # 详情
+    detail = client.get("/api/console/c9").json()["detail"]
+    assert detail["question_core"] == "旅游观光"
+    assert detail["category"]["id"] == "standard_visitor"
+    assert detail["stage"]["id"] == "profile"
+    assert detail["human_handoff"] is False
+    assert len(detail["messages"]) >= 2
+    # 转人工
+    resp = client.post("/api/console/c9/handoff")
+    assert resp.json()["ok"] is True
+    assert client.get("/api/console/c9").json()["detail"]["human_handoff"] is True
+    # 页面
+    page = client.get("/console")
+    assert page.status_code == 200
+    assert "客服控制台" in page.text
+
+
+def test_console_handoff_unknown(client):
+    resp = client.post("/api/console/ghost/handoff")
+    assert resp.json()["ok"] is False

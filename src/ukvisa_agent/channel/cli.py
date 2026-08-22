@@ -12,7 +12,6 @@
 from __future__ import annotations
 
 import argparse
-import logging
 import sys
 from pathlib import Path
 
@@ -85,7 +84,15 @@ def _cmd_chat(args: argparse.Namespace) -> int:
         if text.lower() in ("exit", "quit", "退出"):
             print("再见！")
             return 0
-        replies = manager.handle_message(args.contact, text, channel="cli")
+        # 进度回调：让用户看到"正在处理"，避免长时间无反馈
+        def on_step(ev: dict) -> None:
+            if ev.get("type") == "llm_start":
+                print("  ⏳ 顾问正在思考…")
+            elif ev.get("type") == "tool":
+                print(f"  ⏳ 正在核对（{ev.get('tool')}）…", end="\r")
+
+        replies = manager.handle_message(args.contact, text, channel="cli", on_step=on_step)
+        print("\r" + " " * 40 + "\r", end="")
         print("顾问 > " + "\n顾问 > ".join(replies))
 
 
@@ -236,7 +243,8 @@ def main(argv: list[str] | None = None) -> int:
     p_prog.add_argument("--knowledge", default=str(default_knowledge_dir()))
 
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    from ..config import setup_logging
+    setup_logging()
 
     handlers = {
         None: _cmd_chat,

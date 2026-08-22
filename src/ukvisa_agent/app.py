@@ -78,8 +78,16 @@ def create_app(
 
     @app.middleware("http")
     async def api_auth(request: Request, call_next):
-        """/api/* 可选 token 保护（配置 UKVA_API_TOKEN 后生效）。"""
-        if request.url.path.startswith("/api") and api_token:
+        """/api/* 可选 token 保护（配置 UKVA_API_TOKEN 后生效）。
+
+        例外：/api/console/* 是本地客服控制台的轮询接口（控制台本身仅本机可访问，
+        默认绑定 127.0.0.1），不套用 API token，避免浏览器端无法携带凭据。
+        """
+        if (
+            request.url.path.startswith("/api")
+            and not request.url.path.startswith("/api/console")
+            and api_token
+        ):
             auth = request.headers.get("Authorization", "")
             provided = auth[len("Bearer "):] if auth.startswith("Bearer ") else ""
             if not secrets.compare_digest(provided, api_token):
@@ -150,6 +158,46 @@ def create_app(
             return Response(content="<h1>未找到该客户的办理记录</h1>", media_type="text/html")
         return Response(content=render_html(build_progress(case, kb)), media_type="text/html")
 
+    # ---------- 本地客服控制台 ----------
+    @app.get("/console")
+    def console_page() -> Response:
+        """本地交互前端：问题核心 / 阶段 / 待匹配信息 / 专家介入。"""
+        from .deliverable.console import render_console_page
+
+        return Response(content=render_console_page(), media_type="text/html")
+
+    @app.get("/api/console/cases")
+    def console_cases() -> dict[str, Any]:
+        from .deliverable.console import case_summaries
+
+        return {"cases": case_summaries(store.list_cases(200), kb)}
+
+    @app.get("/api/console/{contact_id}")
+    def console_case(contact_id: str) -> dict[str, Any]:
+        from .deliverable.console import console_detail
+
+        case = store.find_by_contact_any_channel(contact_id)
+        return {"detail": console_detail(case, kb) if case else None}
+
+    @app.post("/api/console/{contact_id}/handoff")
+    def console_handoff(contact_id: str) -> dict[str, Any]:
+        """专家介入：标记会话转人工，进度与对话保留。"""
+        from .agent.tools import execute_tool
+        from .llm.base import ToolCall
+
+        case = store.find_by_contact_any_channel(contact_id)
+        if case is None:
+            return {"ok": False, "error": "case 不存在"}
+        if not case.human_handoff:
+            call = ToolCall(
+                id="console-handoff",
+                name="request_human_handoff",
+                arguments={"reason": "客服控制台人工介入"},
+            )
+            execute_tool(case, kb, call)
+            store.save(case)
+        return {"ok": True, "human_handoff": case.human_handoff}
+
     return app
 
 
@@ -162,7 +210,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--knowledge", default=None)
     args = parser.parse_args(argv)
 
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    from .config import setup_logging
+    setup_logging()
     import uvicorn
 
     try:

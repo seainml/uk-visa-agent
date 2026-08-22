@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +21,20 @@ from typing import Any
 import yaml
 
 DEFAULT_CONFIG_FILE = "config.yaml"
+
+
+def setup_logging(level: int = logging.INFO) -> None:
+    """集中日志配置。
+
+    只对项目 logger 开 INFO；把 httpx/openai/httpcore 的 INFO 级 HTTP 请求日志
+    压到 WARNING，避免 `HTTP Request: POST https://api.deepseek.com/...` 泄漏到
+    控制台（用户会误以为是回复的一部分）。
+    """
+    logging.basicConfig(level=level, format="%(levelname)s %(message)s")
+    # httpx2：openai SDK 内置的 http 客户端 logger 名（实测）
+    for noisy in ("httpx", "httpx2", "httpcore", "openai", "urllib3"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    logging.getLogger("ukvisa_agent").setLevel(level)
 
 
 @dataclass

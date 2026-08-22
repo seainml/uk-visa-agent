@@ -34,8 +34,21 @@ class AgentCore:
         self.max_iterations = max_iterations
         self._tools = tool_definitions()
 
-    def handle(self, case: Case, user_text: str, attachments: list[str] | None = None) -> list[str]:
-        """处理一条用户消息，返回 agent 的回复文本列表。会直接修改 case（消息、状态、材料）。"""
+    def handle(
+        self,
+        case: Case,
+        user_text: str,
+        attachments: list[str] | None = None,
+        on_step: Callable[[dict], None] | None = None,
+    ) -> list[str]:
+        """处理一条用户消息，返回 agent 的回复文本列表。会直接修改 case（消息、状态、材料）。
+
+        on_step: 可选进度回调，事件 dict：
+          {"type": "llm_start", "iteration": int}
+          {"type": "llm_done", "iteration": int, "tool_calls": int}
+          {"type": "tool", "tool": str, "args": dict}
+          用于向用户展示「正在处理/等待多久」的中间进度。
+        """
         case.messages.append(Message(role=Role.USER, text=user_text, attachments=attachments or []))
         case.touch()
 
@@ -49,8 +62,18 @@ class AgentCore:
         last_call: tuple | None = None
         repeat_count = 0
 
-        for _ in range(self.max_iterations):
+        for iteration in range(self.max_iterations):
+            if on_step:
+                on_step({"type": "llm_start", "iteration": iteration})
             result = provider.generate(system, messages, self._tools)
+            if on_step:
+                on_step(
+                    {
+                        "type": "llm_done",
+                        "iteration": iteration,
+                        "tool_calls": len(result.tool_calls or []),
+                    }
+                )
             executed = False
             if result.tool_calls:
                 call_key = tuple(sorted((tc.name, str(sorted(tc.arguments.items()))) for tc in result.tool_calls))
@@ -81,6 +104,8 @@ class AgentCore:
                 )
                 # 2) 逐个执行并回填 tool 结果
                 for tc in result.tool_calls:
+                    if on_step:
+                        on_step({"type": "tool", "tool": tc.name, "args": tc.arguments})
                     output = execute_tool(case, self.knowledge, tc)
                     messages.append({"role": "tool", "tool_call_id": tc.id, "content": output})
                     executed = True

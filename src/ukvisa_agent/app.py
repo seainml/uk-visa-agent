@@ -132,20 +132,20 @@ def create_app(
 
     @app.get("/api/cases/{contact_id}/progress")
     def api_progress(contact_id: str) -> dict[str, Any]:
-        """办理进度 JSON（分类-阶段-状态）。"""
+        """办理进度 JSON（分类-阶段-状态，跨通道查找最近会话）。"""
         from .deliverable.progress import build_progress
 
-        case = manager.get_case(contact_id, channel="api")
+        case = store.find_by_contact_any_channel(contact_id)
         if case is None:
             return {"progress": None}
         return {"progress": build_progress(case, kb)}
 
     @app.get("/progress/{contact_id}")
     def progress_page(contact_id: str) -> Response:
-        """办理进度可视化 HTML 页面。"""
+        """办理进度可视化 HTML 页面（跨通道查找最近会话）。"""
         from .deliverable.progress import build_progress, render_html
 
-        case = manager.get_case(contact_id, channel="api")
+        case = store.find_by_contact_any_channel(contact_id)
         if case is None:
             return Response(content="<h1>未找到该客户的办理记录</h1>", media_type="text/html")
         return Response(content=render_html(build_progress(case, kb)), media_type="text/html")
@@ -165,7 +165,11 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     import uvicorn
 
-    cfg = load_config(args.config)
+    try:
+        cfg = load_config(args.config)
+    except FileNotFoundError as exc:
+        logger.warning("%s（无 --config 时使用默认配置）", exc)
+        cfg = load_config(None)
     host = args.host or cfg.server.host
     port = args.port or cfg.server.port
     if args.provider:

@@ -65,6 +65,15 @@ class SessionStore:
             ).fetchone()
         return Case.from_dict(json.loads(row["data"])) if row else None
 
+    def find_by_contact_any_channel(self, contact_id: str) -> Case | None:
+        """按 contact 跨通道查找最近一次会话（进度视图等跨通道场景用）。"""
+        with self._lock:
+            row = self.conn.execute(
+                "SELECT data FROM cases WHERE contact_id = ? ORDER BY updated_at DESC LIMIT 1",
+                (contact_id,),
+            ).fetchone()
+        return Case.from_dict(json.loads(row["data"])) if row else None
+
     def list_cases(self, limit: int = 100) -> list[Case]:
         with self._lock:
             rows = self.conn.execute("SELECT data FROM cases ORDER BY updated_at DESC LIMIT ?", (limit,)).fetchall()

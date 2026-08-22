@@ -1,7 +1,11 @@
 """配置加载。
 
-优先级：内置默认值 < 配置文件（config.yaml）< 环境变量（覆盖）。
+优先级：内置默认值 < 配置文件（config.yaml，**显式 --config 启用**）< 环境变量（覆盖）。
 配置文件示例见仓库根目录 config.example.yaml。
+
+设计原则：无 `--config` 时不读取本地 config.yaml，保证无参数命令默认走 stub、
+行为可预测（本地测试/CI 不被本地配置文件或密钥劫持）；需要真实 LLM/WhatsApp 时
+显式传 `--config config.yaml`。
 
 敏感信息（LLM/WhatsApp API key）只进配置文件或环境变量，**不提交到 git**（config.yaml 已在 .gitignore）。
 """
@@ -83,10 +87,18 @@ def default_config_path() -> Path:
 
 
 def load_config(path: str | Path | None = None) -> Config:
-    """加载配置：默认值 → 配置文件 → 环境变量覆盖。"""
+    """加载配置：默认值 → 配置文件（仅显式传 path 时读取）→ 环境变量覆盖。
+
+    设计原则：配置文件**显式启用**。不传 path 时不读取 cwd 下的 config.yaml，
+    返回纯默认值 + 环境变量，保证 `uv run ukva-eval` / `ukva-server` 等无参数
+    命令行为可预测（默认 stub，不依赖本地文件与密钥）。
+    需要真实 LLM / WhatsApp 时显式传 `--config config.yaml`。
+    """
     cfg = Config()
-    cfg_path = Path(path) if path else default_config_path()
-    if cfg_path.exists():
+    if path:
+        cfg_path = Path(path)
+        if not cfg_path.exists():
+            raise FileNotFoundError(f"配置文件不存在: {cfg_path}")
         raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
         _apply_file(cfg, raw)
         cfg.source_file = str(cfg_path)

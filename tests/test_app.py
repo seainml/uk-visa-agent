@@ -38,6 +38,50 @@ def test_api_multi_turn(client):
     assert any("停留" in r for r in replies)
 
 
+def test_progress_endpoints(client):
+    client.post("/api/messages", json={"contact_id": "p1", "text": "我想去英国旅游两周"})
+    # JSON 进度
+    resp = client.get("/api/cases/p1/progress")
+    progress = resp.json()["progress"]
+    assert progress["category"]["id"] == "standard_visitor"
+    assert progress["stage"]["id"] == "profile"
+    statuses = {s["id"]: s["status"] for s in progress["stages"]}
+    assert statuses["profile"] == "current"
+    # HTML 页面
+    page = client.get("/progress/p1")
+    assert page.status_code == 200
+    assert "建档" in page.text
+
+
+def test_progress_cross_channel(tmp_path):
+    """webhook（whatsapp 通道）进来的会话，进度视图跨通道可查。"""
+    app = create_app(provider="stub", db_path=str(tmp_path / "s.db"))
+    client = TestClient(app)
+    payload = {
+        "entry": [{
+            "changes": [{
+                "value": {
+                    "messages": [
+                        {"from": "8613800000000", "type": "text", "text": {"body": "我想去英国旅游两周"}}
+                    ],
+                }
+            }],
+        }],
+    }
+    resp = client.post("/webhook/whatsapp", json=payload)
+    assert resp.status_code == 200
+    progress = client.get("/api/cases/8613800000000/progress").json()["progress"]
+    assert progress is not None
+    assert progress["category"]["id"] == "standard_visitor"
+
+
+def test_progress_not_found(client):
+    assert client.get("/api/cases/ghost/progress").json()["progress"] is None
+    page = client.get("/progress/ghost")
+    assert page.status_code == 200
+    assert "未找到" in page.text
+
+
 def test_webhook_verify_rejects_bad_token(tmp_path):
     app = create_app(provider="stub", db_path=str(tmp_path / "s.db"))
     client = TestClient(app)

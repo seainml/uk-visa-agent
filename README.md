@@ -26,8 +26,8 @@ uv sync --extra dev
 # 2. 本地交互演示（无需 API key / WhatsApp）
 uv run ukva-cli
 
-# 3. 运行评测（stub 确定性模式）
-uv run ukva-eval --provider stub
+# 3. 运行评测（默认 stub 确定性模式；无 --config 时不会读取本地 config.yaml）
+uv run ukva-eval
 
 # 4. 使用真实 LLM（DeepSeek 等）：复制 config.example.yaml 为 config.yaml 并填写密钥
 cp config.example.yaml config.yaml   # 填写 llm.api_key 等

@@ -204,7 +204,11 @@ def main(argv: list[str] | None = None) -> int:
 
     from ..config import load_config, make_agent_factory
 
-    cfg = load_config(args.config)
+    try:
+        cfg = load_config(args.config)
+    except FileNotFoundError as exc:
+        print(f"⚠️ {exc}（无 --config 时使用默认配置）")
+        cfg = load_config(None)
     if args.provider:
         cfg.llm.provider = args.provider
     knowledge_dir = args.knowledge or cfg.paths.knowledge or str(default_knowledge_dir())

@@ -24,6 +24,17 @@ from ..orchestrator.manager import ConversationManager
 from ..orchestrator.store import SessionStore
 
 
+def _maybe_load_config(path: str | None):
+    """加载配置文件；不存在时打印友好提示并返回 None（调用方回退默认）。"""
+    if not path:
+        return None
+    try:
+        return load_config(path)
+    except FileNotFoundError as exc:
+        print(f"⚠️ {exc}（已回退到默认配置）")
+        return None
+
+
 def _build_manager(knowledge_dir: str, db_path: str, provider: str) -> ConversationManager:
     kb = load_knowledge_base(knowledge_dir)
     store = SessionStore(db_path)
@@ -50,13 +61,17 @@ def _build_manager_from_config(cfg) -> ConversationManager:
 
 
 def _cmd_chat(args: argparse.Namespace) -> int:
-    manager = _build_manager_from_config(args.config) if args.config else _build_manager(
-        args.knowledge, args.db, args.provider
-    )
+    cfg = _maybe_load_config(args.config)
+    if cfg:
+        manager = _build_manager_from_config(cfg)
+    else:
+        manager = _build_manager(args.knowledge, args.db, args.provider)
     print("=" * 60)
     print("UK Visa Agent — 本地演示（模拟 WhatsApp 对话）")
-    if args.config:
-        print(f"配置: {args.config.source_file} · provider: {args.config.llm.provider}")
+    if cfg:
+        print(f"配置: {cfg.source_file} · provider: {cfg.llm.provider}")
+    else:
+        print(f"provider: {args.provider}")
     print("输入消息开始；输入 exit 退出；输入 status 查看进度。")
     print("=" * 60)
     while True:
@@ -75,7 +90,7 @@ def _cmd_chat(args: argparse.Namespace) -> int:
 
 
 def _cmd_export_feedback(args: argparse.Namespace) -> int:
-    cfg = load_config(args.config) if args.config else None
+    cfg = _maybe_load_config(args.config)
     db = cfg.paths.db if cfg else args.db
     store = SessionStore(db)
     case = store.load(args.case) if args.case else None
@@ -95,7 +110,7 @@ def _cmd_export_feedback(args: argparse.Namespace) -> int:
 
 
 def _cmd_ingest_feedback(args: argparse.Namespace) -> int:
-    cfg = load_config(args.config) if args.config else None
+    cfg = _maybe_load_config(args.config)
     knowledge_dir = cfg.paths.knowledge if cfg and cfg.paths.knowledge else args.knowledge
     fb = load_feedback(args.file)
     print(f"反馈: case={fb.case_id} category={fb.category} severity={fb.severity}")
@@ -169,13 +184,13 @@ def _cmd_progress(args: argparse.Namespace) -> int:
     """可视化客户办理进度（分类-阶段-状态）。"""
     from ..deliverable.progress import build_progress, render_text
 
-    cfg = load_config(args.config) if args.config else None
+    cfg = _maybe_load_config(args.config)
     db = cfg.paths.db if cfg else args.db
     knowledge_dir = (cfg.paths.knowledge if cfg and cfg.paths.knowledge else None) or args.knowledge
     store = SessionStore(db)
     case = store.load(args.case) if args.case else None
     if case is None:
-        case = store.find_by_contact(args.case, "cli") or store.find_by_contact(args.case, "api")
+        case = store.find_by_contact_any_channel(args.case)
     if case is None:
         print(f"未找到 case: {args.case}")
         return 1
